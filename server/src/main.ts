@@ -8,7 +8,7 @@ import { AppArmorShim } from './adapters/apparmor-shim.js';
 import { createApi } from './adapters/http/api.js';
 import { Verilizer } from './app/verilizer.js';
 import { Wizualizer } from './app/wizualizer.js';
-import { WizCli, findWiz } from './adapters/wiz.js';
+import { WizCli, builtInRecorderDir, findPython, findWiz } from './adapters/wiz.js';
 import { Mise, findMise } from './adapters/mise.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,6 +24,9 @@ export interface Settings {
   edgeImage: string;
   webDir: string | null;
   wiz: string | null;
+  /** The recorder that ships with Verilizer (recorder/), and the Python 3.12+ it runs on when a repo gives none. */
+  recorder: string | null;
+  python: () => string | null;
   mise: string | null;
 }
 
@@ -57,8 +60,16 @@ export function settingsFromEnv(given = process.env): Settings {
     edgeImage: env.VERILIZER_EDGE_IMAGE ?? 'node:22-alpine',
     webDir: findWeb(env.VERILIZER_WEB_DIR),
     wiz: findWiz(env),
+    recorder: builtInRecorderDir(path.resolve(serverRoot, '..')),
+    python: once(() => findPython(env)),
     mise: findMise(env),
   };
+}
+
+function once<T>(f: () => T): () => T {
+  let done = false;
+  let v: T;
+  return () => { if (!done) { v = f(); done = true; } return v; };
 }
 
 function findWeb(explicit?: string): string | null {
@@ -79,7 +90,7 @@ export async function startServer(s: Settings) {
     secrets: (name) => process.env[name],
   }, async () => { await shim?.stop(); });
   const orphans = await verilizer.cleanupOrphans();
-  const wiz = new Wizualizer({ home: s.home, recorder: new WizCli(s.wiz), tools: new Mise(s.mise, s.home), repo: (id) => verilizer.repo(id) });
+  const wiz = new Wizualizer({ home: s.home, recorder: new WizCli(s.wiz, { dir: s.recorder, hostPython: s.python }), tools: new Mise(s.mise, s.home), repo: (id) => verilizer.repo(id) });
   const server = createApi(verilizer, s.webDir, wiz);
   await new Promise<void>((resolve) => server.listen(s.port, s.host, () => resolve()));
   const stop = async () => {

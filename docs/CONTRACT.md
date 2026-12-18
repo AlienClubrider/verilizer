@@ -136,7 +136,10 @@ branch's last commit only while a run records them; recordings stay in `VERILIZE
     of the four). The runner reads the JDK and Maven/Gradle from the branch's files, builds the module at `path` in Docker (BuildKit
     caches `verilizer-java-m2` / `verilizer-java-gradle`, `~/.m2/settings.xml` and `~/.gradle/gradle.properties` as build secrets) and
     runs the main class on a JRE. The service's `reason` says which tool and JDK it used.
-18. A Java Wizualizer run gets the JDK and Maven/Gradle from mise (`VERILIZER_MISE`), and the run carries
+18. Runs use the recorder built into Verilizer (`recorder/`, refreshed with `scripts/sync-recorder.sh`; `VERILIZER_WIZ` overrides it
+    with an outside `wiz`) on Python 3.12+: the repo's `.venv`, else mise's, else the machine's (`VERILIZER_PYTHON` overrides).
+    A Java Wizualizer run gets the JDK and Maven/Gradle from mise (`VERILIZER_MISE`), plus `python@3.13` when the machine has no
+    Python 3.12+, and the run carries
     `toolchains?: [{dir, text}]`, e.g. "Maven 3.9.9 (wrapper) on JDK 17 (pom.xml (maven.compiler.release))". Without mise each test
     is an `error` whose message says what to install.
 19. `analyze_repo` services may carry `build.java` `{buildRoot, wrapper, toolVersion?, main?, mainProblem?, dockerfileNeedsJar?}`;

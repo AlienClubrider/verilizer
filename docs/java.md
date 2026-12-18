@@ -18,14 +18,15 @@ From the module (the folder with `pom.xml` or `build.gradle(.kts)`):
   only (on stdin, never in the repo): build with the wrapper on `eclipse-temurin:<jdk>-jdk`, or on `maven:<v>-eclipse-temurin-<jdk>`
   / `gradle:<v>-jdk<jdk>`, then run the main class with its runtime jars on `eclipse-temurin:<jdk>-jre`. No fat jar needed, so
   Spring Boot and plain main classes work alike. Official multi-arch images, native on Apple Silicon.
-- **Wizualizer**: wiz runs on the host, so Verilizer has mise install `java@<vendor>-<jdk>` (plus `maven@`/`gradle@` without a
-  wrapper) once, and starts wiz with mise's `PATH` and `JAVA_HOME`. Gradle also gets the JDK as
-  `org.gradle.java.installations.paths`, so toolchains need no download. Projects below 17 record on JDK 17 (wiz needs it).
+- **Wizualizer**: the recorder built into Verilizer runs on the host, so Verilizer has mise install `java@<vendor>-<jdk>` (plus `maven@`/`gradle@` without a
+  wrapper) once, and starts the recorder with mise's `PATH` and `JAVA_HOME`. The recorder itself needs Python 3.12+; with none on
+  the machine (a Mac's own `python3` is 3.9), mise installs `python@3.13` alongside the JDK. Gradle also gets the JDK as
+  `org.gradle.java.installations.paths`, so toolchains need no download. Projects below 17 record on JDK 17 (the recorder needs it).
   No mise: the run says to install it (`curl https://mise.run | sh` or `brew install mise`).
 
 **Why mise**: one binary on Linux and macOS that reads the pin files teams already have and installs any JDK vendor, Maven
 and Gradle side by side. Wrappers alone give no JDK and many repos lack one. SDKMAN is a shell function, awkward from a
-server. wiz inside the project's image would mean adding wiz and its debugger link to every image. Verilizer sets
+server. The recorder inside the project's image would mean adding it and its debugger link to every image. Verilizer sets
 `MISE_USE_VERSIONS_HOST_TRACK=false` and `MISE_AUTO_UPDATE=false`, and runs mise outside the repo so a repo's `mise.toml` is never run.
 
 ## Dependencies

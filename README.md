@@ -24,7 +24,7 @@ verilizer start          # the server and screen at http://127.0.0.1:8895; Ctrl-
 verilizer mcp            # the MCP over stdio; starts the server in the background if it is not running
 verilizer mcp install    # adds the MCP to Claude Code and Codex, whichever is installed
 verilizer stop           # stops a server the MCP started
-verilizer doctor         # checks Node, git, Docker, mise and wiz
+verilizer doctor         # checks Node, git, Docker, mise, Python and the built-in recorder
 verilizer update         # installs the latest version
 verilizer uninstall      # removes it (keeps ~/.verilizer; add --purge to delete that too)
 ```
@@ -59,7 +59,9 @@ curl -XPOST localhost:8895/api/repos -d '{"path":"/tmp/shop"}'
 
 ## Test a branch's changes with Wizualizer
 
-With [Wizualizer](https://github.com/AlienClubrider/wizualizer) installed (`wiz` on the PATH, or `VERILIZER_WIZ`), ask the agent:
+The Wizualizer recorder is built into Verilizer (the installer puts it in `~/.local/share/verilizer/recorder`); there is
+nothing else to install. It runs on Python 3.12+: the repo's own `.venv` for Python tests; for Java tests the Python on your
+machine, or one mise provides by itself when you have none. Ask the agent:
 "Write temporary tests for this branch's changes and run Wizualizer." It finds the entry points that reach the changed code
 (`changed_entrypoints`), writes tests through them, and records them (`wiz_add_test`, `wiz_run`). The tests stay in Verilizer's home, never in
 the repo or the PR. The **Wizualizer** tab lists each run for the picked branch (when, which changes, passed/failed) and shows Wizualizer's

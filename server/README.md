@@ -28,7 +28,7 @@ curl -N localhost:8895/api/envs/shop--main/events
 - `VERILIZER_HOME` (`~/.verilizer`): repo list and env worktrees
 - `VERILIZER_FLOCI_IMAGE` (`floci/floci:2.7.0`), `VERILIZER_EDGE_IMAGE` (`node:22-alpine`)
 - `VERILIZER_BUILDER`: build with this buildx builder instead of `docker build`
-- `VERILIZER_WIZ`: the Wizualizer command (default: `wiz` on the PATH, else `~/.local/bin/wiz`). Runs and temporary tests live in `VERILIZER_HOME/wizualizer/`.
+- `VERILIZER_WIZ`: an outside `wiz` command to use instead of the recorder built into Verilizer (`recorder/`; never needed). `VERILIZER_PYTHON`: the Python 3.12+ the built-in recorder runs on when a repo has no `.venv` (default: the first `python3.14`…`python3` on the PATH that is 3.12+). Runs and temporary tests live in `VERILIZER_HOME/wizualizer/`.
 - `VERILIZER_MISE`: the mise command that provides the JDK and Maven/Gradle for Java Wizualizer runs (default: `mise` on the PATH, else `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`). See `docs/java.md`.
 - `${secret.NAME}` in verilizer.yaml is read from the server's own environment.
 

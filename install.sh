@@ -47,7 +47,7 @@ else
   elif has wget; then wget -qO- "$url" | tar -xzf - -C "$new" --strip-components 1
   else die "curl or wget is needed to download Verilizer."; fi
 fi
-[ -f "$new/bin/verilizer.mjs" ] || die "The download does not look like Verilizer (no bin/verilizer.mjs)."
+[ -f "$new/bin/verilizer.mjs" ] && [ -f "$new/recorder/wizualizer/cli.py" ] || die "The download does not look like Verilizer (no bin/verilizer.mjs or recorder/)."
 
 say "Building (about a minute the first time)..."
 log="$new/install.log"

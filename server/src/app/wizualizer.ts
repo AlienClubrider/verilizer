@@ -25,6 +25,9 @@ export interface WizDeps {
   testTimeoutSec?: number;
 }
 
+/** The Python mise installs for the recorder when this machine has no 3.12+. */
+export const RECORDER_PYTHON = 'python@3.13';
+
 const MAX_TEST_BYTES = 256 * 1024;
 const MAX_TESTS = 50;
 const RUN_ID = /^w[0-9a-z]+-[0-9a-f]{6}$/;
@@ -253,8 +256,10 @@ export class Wizualizer {
       const w = path.join(work, tc.buildRoot, tc.tool === 'maven' ? 'mvnw' : 'gradlew');
       try { fs.chmodSync(w, fs.statSync(w).mode | 0o111); } catch { /* wiz says what is missing */ }
     }
-    const p = await this.d.tools.provide(host.specs, this.stopping.signal);
-    const log = [text, `tools: ${host.specs.join(' ')}`];
+    // the recorder itself runs on Python 3.12+; with none on this machine, mise provides that too
+    const specs = [...host.specs, ...(this.d.recorder.needsPython?.() ? [RECORDER_PYTHON] : [])];
+    const p = await this.d.tools.provide(specs, this.stopping.signal);
+    const log = [text, `tools: ${specs.join(' ')}`];
     if ('problem' in p) {
       fs.writeFileSync(path.join(logDir, `toolchain-${dir.replace(/[^\w.-]+/g, '_')}.log`), [...log, p.problem].join('\n'));
       return { problem: `${text}. ${p.problem}` };

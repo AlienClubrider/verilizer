@@ -15,7 +15,7 @@ const env = { ...process.env };
 for (const [k, v] of Object.entries(process.env)) {
   if (k.startsWith("VERIFY_") && env["VERILIZER_" + k.slice(7)] === undefined) env["VERILIZER_" + k.slice(7)] = v;
 }
-// An agent app may start us with a bare PATH (a Mac app gets /usr/bin:/bin). Docker, mise and wiz are looked up on the
+// An agent app may start us with a bare PATH (a Mac app gets /usr/bin:/bin). Docker, mise and Python are looked up on the
 // PATH, so also look where Homebrew, Docker Desktop (~/.docker/bin when its CLI tools are installed per user),
 // OrbStack and the mise/uv installers put them. Appended, so the user's own PATH still wins.
 const extra = ["/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".docker", "bin"),
@@ -40,7 +40,7 @@ const HELP = `Verilizer: run one branch of a repo in Docker and watch what happe
   verilizer mcp           the MCP over stdio; starts the server in the background if it is not running
   verilizer mcp install   add the MCP to Claude Code and Codex (whichever is installed)
   verilizer stop          stop a server the MCP started in the background
-  verilizer doctor        check Node, git, Docker, mise and wiz
+  verilizer doctor        check Node, git, Docker, mise, Python and the built-in recorder
   verilizer update        install the latest version
   verilizer uninstall     remove Verilizer (add --purge to also delete ${HOME})
 
@@ -173,12 +173,30 @@ async function doctor() {
   line(fs.existsSync(SERVER) && fs.existsSync(MCP), `Verilizer built in ${APP}`, "Run: verilizer update");
   opt(!!(env.VERILIZER_MISE || which("mise") || ["~/.local/bin/mise", "/opt/homebrew/bin/mise", "/usr/local/bin/mise"].some((p) => fs.existsSync(p.replace("~", os.homedir())))),
     "mise (only for Java repos)", process.platform === "darwin" ? "brew install mise" : "curl https://mise.run | sh");
-  opt(!!(env.VERILIZER_WIZ || which("wiz") || fs.existsSync(path.join(os.homedir(), ".local/bin/wiz"))),
-    "wiz (only for Wizualizer tests)", "uv tool install git+https://github.com/AlienClubrider/wizualizer");
+  const recorder = fs.existsSync(path.join(APP, "recorder", "wizualizer", "cli.py"));
+  line(recorder, `Wizualizer recorder built in (${path.join(APP, "recorder")})`, "Run: verilizer update");
+  const py = recorderPython();
+  opt(!!py, py ? `Python 3.12+ for recordings: ${py}` : "Python 3.12+ for recording Python tests (Java recordings get one from mise)",
+    process.platform === "darwin" ? "brew install python@3.13" : "Install python3.12 or newer with your package manager");
   const up = await running();
   say(`${up ? "ok  " : "--  "}  server ${up ? `running at ${URL_}` : `not running (verilizer start, or let the MCP start it)`}`);
   say(bad ? `\n${bad} thing${bad > 1 ? "s" : ""} to fix before Verilizer can run.` : "\nReady.");
   process.exitCode = bad ? 1 : 0;
+}
+
+/** The Python 3.12+ the built-in recorder runs on when a repo has no .venv of its own (same search as the server). */
+function recorderPython() {
+  if (env.VERILIZER_PYTHON) return env.VERILIZER_PYTHON;
+  const dirs = [...(env.PATH ?? "").split(path.delimiter).filter(Boolean)];
+  for (const name of ["python3.14", "python3.13", "python3.12", "python3"]) {
+    for (const d of dirs) {
+      const p = path.join(d, name);
+      if (!fs.existsSync(p)) continue;
+      const r = spawnSync(p, ["-c", "import sys; print(sys.version_info >= (3, 12))"], { encoding: "utf8", timeout: 15000 });
+      if (r.status === 0 && r.stdout.trim() === "True") return p;
+    }
+  }
+  return null;
 }
 
 function update() {

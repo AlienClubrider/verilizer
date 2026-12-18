@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="referrer" content="no-referrer">
+<title>wiz · functions</title>
+<style>/*__THEME_CSS__*/
+/*__CSS__*/</style>
+<script>/*__THEME_JS__*/</script>
+</head>
+<body>
+<header class="top">
+  <span class="brand">wiz</span>
+  <div class="proj"><b id="proj-name"></b><span id="proj-kind" class="muted"></span></div>
+  <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+</header>
+<div id="problems" class="problems" hidden></div>
+<div class="toolbar">
+  <input id="search" type="search" placeholder="Search functions, inputs, files" aria-label="Search functions" autocomplete="off" spellcheck="false">
+  <label class="switch" id="only-wrap">
+    <input type="checkbox" id="only" role="switch">
+    <span class="track" aria-hidden="true"><i></i></span>
+    <span class="switch-text"><b>Only changed functions</b><small id="only-sub"></small></span>
+  </label>
+  <div class="filters">
+    <div class="seg" id="f-recorded" role="group" aria-label="Recorded">
+      <button type="button" data-v="all">All</button><button type="button" data-v="recorded">Recorded</button><button type="button" data-v="not">Not recorded</button>
+    </div>
+    <div class="seg" id="f-result" role="group" aria-label="Result">
+      <button type="button" data-v="all">All</button><button type="button" data-v="passed">Passed</button><button type="button" data-v="failed">Failed</button>
+    </div>
+  </div>
+</div>
+<div id="notice" class="notice" hidden></div>
+<div class="foot muted" id="foot"></div>
+<main id="list" class="list" aria-live="polite"></main>
+<nav id="pager" class="pager" aria-label="Pages" hidden></nav>
+<script>/*__JS__*/</script>
+</body>
+</html>

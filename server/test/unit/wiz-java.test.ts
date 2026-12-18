@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Verilizer } from '../../src/app/verilizer.js';
-import { Wizualizer } from '../../src/app/wizualizer.js';
+import { RECORDER_PYTHON, Wizualizer } from '../../src/app/wizualizer.js';
 import { Docker } from '../../src/adapters/docker.js';
 import type { WizOptions, WizRecorder } from '../../src/adapters/wiz.js';
 import { MISE_MISSING, type Provided, type ToolProvider } from '../../src/adapters/mise.js';
@@ -95,4 +95,15 @@ test('without mise the run says what to install instead of using whatever JDK is
   assert.equal(done.tests[0].outcome, 'error');
   assert.match(done.tests[0].message!, /Maven 3\.9 on JDK 17 .*need mise .*curl https:\/\/mise\.run \| sh.*brew install mise/);
   assert.equal(seen.length, before, 'wiz never ran');
+});
+
+test('with no Python 3.12+ on the machine, mise provides one for the built-in recorder too', async () => {
+  const wiz = new Wizualizer({
+    home: path.join(tmp, 'home'), recorder: { ...recorder, needsPython: () => true }, repo: (id) => verilizer.repo(id),
+    tools: tools(() => ({ env: { JAVA_HOME: '/mise/java/temurin-17', PATH: '/mise/python/bin:/usr/bin' }, homes: {} })),
+  });
+  const run = await wiz.startRun(repoId, { branch: 'feat/fee' });
+  await wiz.idle();
+  assert.equal(wiz.getRun(repoId, run.id).state, 'finished');
+  assert.deepEqual(asked.at(-1), ['java@temurin-17', 'maven@3.9', RECORDER_PYTHON]);
 });

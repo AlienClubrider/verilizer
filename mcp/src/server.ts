@@ -40,7 +40,7 @@ export function createServer(api: VerilizerApi): McpServer {
         "Verilizer runs a repo's services for one branch in containers (deps from floci) so a change can be tried for real. " +
         "To set up a new repo: analyze_repo -> write_config -> validate_config -> env_start -> send -> save_scenario. " +
         "Only verilizer.yaml and files under .verilizer/ are ever written to the repo; secrets go in as ${secret.NAME}. " +
-        "To test a branch's changes with Wizualizer: changed_entrypoints -> write temporary tests -> wiz_add_test -> wiz_run -> wiz_result (tests stay outside the repo).",
+        "To test a branch's changes with Wizualizer (its recorder is built in; nothing else to install): changed_entrypoints -> write temporary tests -> wiz_add_test -> wiz_run -> wiz_result (tests stay outside the repo).",
     },
   );
 
@@ -283,7 +283,7 @@ export function createServer(api: VerilizerApi): McpServer {
   server.registerTool("wiz_run", {
     title: "Run Wizualizer on the temporary tests",
     description:
-      "Records the branch's temporary tests with Wizualizer (on its last commit, in a throwaway checkout, with the repo's own .venv for Python; for Java " +
+      "Records the branch's temporary tests with the Wizualizer recorder built into Verilizer (nothing else to install; on its last commit, in a throwaway checkout, with the repo's own .venv for Python; for Java " +
       "with the JDK and Maven/Gradle the repo asks for, provided by mise, and the project's own dependencies) and " +
       "marks which of the branch's changed lines each test ran. Waits until done (up to timeoutSec) unless wait is false. Returns pass/fail per test " +
       "with the failure message, the function under test, changed lines ran / not run per file, and changedLinesNoTestRan: write more tests for " +
