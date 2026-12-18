@@ -32,6 +32,10 @@ verilizer uninstall      # removes it (keeps ~/.verilizer; add --purge to delete
 Codex by hand: `codex mcp add verilizer -- verilizer mcp`. The installer builds into `~/.local/share/verilizer` and links
 `verilizer` into a folder on your PATH (it says which, and how to add `~/.local/bin` if none fits).
 
+On a Mac it needs nothing extra: Verilizer drives Docker through the `docker` command and its current context
+(Docker Desktop, OrbStack or Colima), finds Homebrew, Docker Desktop and mise even when an agent app starts it with a
+bare PATH, and never turns on the AppArmor shim (that is only for an unprivileged Linux container, see below).
+
 Open http://127.0.0.1:8895, pick a repo and branch in the top menu (picking a branch starts its environment),
 then send a preset. Stopping the server removes every environment's containers and worktrees.
 

@@ -15,6 +15,13 @@ const env = { ...process.env };
 for (const [k, v] of Object.entries(process.env)) {
   if (k.startsWith("VERIFY_") && env["VERILIZER_" + k.slice(7)] === undefined) env["VERILIZER_" + k.slice(7)] = v;
 }
+// An agent app may start us with a bare PATH (a Mac app gets /usr/bin:/bin). Docker, mise and wiz are looked up on the
+// PATH, so also look where Homebrew, Docker Desktop (~/.docker/bin when its CLI tools are installed per user),
+// OrbStack and the mise/uv installers put them. Appended, so the user's own PATH still wins.
+const extra = ["/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".docker", "bin"),
+  "/Applications/Docker.app/Contents/Resources/bin", path.join(os.homedir(), ".orbstack", "bin"), path.join(os.homedir(), ".local", "bin")];
+const dirs = (env.PATH ?? "").split(path.delimiter).filter(Boolean);
+env.PATH = process.env.PATH = [...dirs, ...extra.filter((d) => !dirs.includes(d) && fs.existsSync(d))].join(path.delimiter);
 const HOME = path.resolve(env.VERILIZER_HOME ?? defaultHome());
 const PORT = Number(env.VERILIZER_PORT ?? 8895);
 const URL_ = (env.VERILIZER_URL ?? `http://${env.VERILIZER_HOST ?? "127.0.0.1"}:${PORT}`).replace(/\/+$/, "");
