@@ -28,10 +28,10 @@ export function currentBranch(root: string): string {
 export function defaultBase(root: string): string {
   try {
     const ref = git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]).replace(/^origin\//, "");
-    if (ref) { git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${ref}`]); return ref; }
+    if (ref) { git(root, ["rev-parse", "--verilizer", "--quiet", `refs/heads/${ref}`]); return ref; }
   } catch { /* no remote head */ }
   for (const b of ["main", "master", "trunk", "develop"]) {
-    try { git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`]); return b; } catch { /* next */ }
+    try { git(root, ["rev-parse", "--verilizer", "--quiet", `refs/heads/${b}`]); return b; } catch { /* next */ }
   }
   throw new Error("No main or master branch found; pass base.");
 }
@@ -44,7 +44,7 @@ function checkout(repo: string, branchArg?: string, baseArg?: string): Checkout 
   const here = currentBranch(repoRoot);
   const branch = branchArg || here;
   const base = baseArg || defaultBase(repoRoot);
-  try { git(repoRoot, ["rev-parse", "--verify", "--quiet", `${branch}^{commit}`]); } catch { throw new Error(`There is no branch ${branch} in ${repoRoot}.`); }
+  try { git(repoRoot, ["rev-parse", "--verilizer", "--quiet", `${branch}^{commit}`]); } catch { throw new Error(`There is no branch ${branch} in ${repoRoot}.`); }
   if (branch === base) throw new Error(`${branch} is the base branch; pick the branch whose changes you want (or pass base).`);
   const head = git(repoRoot, ["rev-parse", "--short=12", branch]);
   const mergeBase = git(repoRoot, ["merge-base", base, branch]).slice(0, 12);
@@ -56,7 +56,7 @@ function checkout(repo: string, branchArg?: string, baseArg?: string): Checkout 
     const dirty = git(repoRoot, ["status", "--porcelain", "--untracked-files=no"]);
     if (dirty) warnings.push("The working tree has uncommitted changes. They are read for this analysis, but Wizualizer runs use the branch's last commit: commit them before wiz_run.");
   } else {
-    const tmp = mkdtempSync(join(tmpdir(), "verify-changes-"));
+    const tmp = mkdtempSync(join(tmpdir(), "verilizer-changes-"));
     git(repoRoot, ["worktree", "add", "--detach", "--force", tmp, branch]);
     root = tmp;
     done = () => {
@@ -116,7 +116,7 @@ function testPlan(analysis: Analysis, name: string, root: string) {
     const venv = [".venv", "venv"].some((v) => existsSync(join(root, s.path, v)) || existsSync(join(root, v)));
     return {
       service: name, language: "python", framework: s.framework ?? null, wizualizer: true, runner: "pytest",
-      testPath: `${dir}tests/test_verify_<what>.py`, httpClient: client,
+      testPath: `${dir}tests/test_verilizer_<what>.py`, httpClient: client,
       ...(venv ? {} : { note: "No .venv found in the repo: Wizualizer runs pytest with its default python, which needs pytest and the service's packages." }),
     };
   }
@@ -124,9 +124,9 @@ function testPlan(analysis: Analysis, name: string, root: string) {
     const junit = s.build.buildTool ?? "maven";
     return {
       service: name, language: "java", framework: s.framework ?? null, wizualizer: true, runner: `JUnit via ${junit}`,
-      testPath: `${dir}src/test/java/<package>/<What>VerifyTest.java`,
+      testPath: `${dir}src/test/java/<package>/<What>VerilizerTest.java`,
       httpClient: s.framework === "spring-boot" ? "MockMvc (@WebMvcTest or standaloneSetup) with @MockBean for repositories and clients" : "call the handler method",
-      toolchain: `Verify provides JDK ${s.build.runtimeVersion?.value ?? "(read from the repo)"} and ${s.build.java?.wrapper ? `the ${junit} wrapper` : junit} itself (mise); ` +
+      toolchain: `Verilizer provides JDK ${s.build.runtimeVersion?.value ?? "(read from the repo)"} and ${s.build.java?.wrapper ? `the ${junit} wrapper` : junit} itself (mise); ` +
         "use only test libraries the module already depends on (JUnit 5, Mockito, Spring test...), no new dependencies." +
         (s.build.java && s.build.java.buildRoot !== s.path ? ` Multi-module build in ${s.build.java.buildRoot}: the test can call code from the modules this one depends on (changed library code is tested through it).` : ""),
     };

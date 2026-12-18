@@ -160,7 +160,7 @@ test("changed branch: only the touched service is built and its new column shows
   // A service that dies after it started shows as failed, with the reason, instead of staying "up".
   await pickBranch(page, "main");
   await expect(page.locator("#status")).toContainText("Ready");
-  execFileSync("docker", ["kill", `verify-${REPO}--main-svc-fulfillment`]);
+  execFileSync("docker", ["kill", `verilizer-${REPO}--main-svc-fulfillment`]);
   await expect(box(page, "fulfillment").locator(".st-chip")).toContainText("failed");
   await expect(box(page, "fulfillment").locator(".box-msg.bad")).toContainText("stopped after it started");
   // Both envs ran side by side; stop main to keep the box light.

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Verify } from '../../src/app/verify.js';
+import { Verilizer } from '../../src/app/verilizer.js';
 import { Wizualizer } from '../../src/app/wizualizer.js';
 import { Docker } from '../../src/adapters/docker.js';
 import type { WizOptions, WizRecorder } from '../../src/adapters/wiz.js';
@@ -14,7 +14,7 @@ import { MISE_MISSING, type Provided, type ToolProvider } from '../../src/adapte
 
 let tmp = '';
 let repoDir = '';
-let verify: Verify;
+let verilizer: Verilizer;
 let repoId = "";
 const seen: Array<{ cwd: string; env?: Record<string, string> }> = [];
 const asked: string[][] = [];
@@ -22,7 +22,7 @@ const asked: string[][] = [];
 const recorder: WizRecorder = {
   async list(cwd, o: WizOptions) {
     seen.push({ cwd, env: o.env });
-    return { code: 0, output: 'com.example.pay.FeeVerifyTest#charges', ids: ['com.example.pay.FeeVerifyTest#charges'] };
+    return { code: 0, output: 'com.example.pay.FeeVerilizerTest#charges', ids: ['com.example.pay.FeeVerilizerTest#charges'] };
   },
   async run(cwd, id, o) {
     const name = 'fee.html';
@@ -39,7 +39,7 @@ const tools = (answer: (specs: string[]) => Provided): ToolProvider => ({
 const sh = (args: string[]) => execFileSync('git', ['-C', repoDir, '-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgsign=false', ...args]);
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-wizjava-'));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-wizjava-'));
   repoDir = path.join(tmp, 'ledger');
   const mod = path.join(repoDir, 'payments');
   fs.mkdirSync(path.join(mod, 'src/main/java/com/example/pay'), { recursive: true });
@@ -52,25 +52,25 @@ before(async () => {
   fs.writeFileSync(path.join(mod, 'src/main/java/com/example/pay/Fee.java'), 'package com.example.pay;\nclass Fee {\n  int of(int c) { return c + 1; }\n}\n');
   sh(['commit', '-qam', 'fee']);
   sh(['checkout', '-q', 'main']);
-  verify = new Verify({
+  verilizer = new Verilizer({
     docker: new Docker({ unconfined: false }), home: path.join(tmp, 'home'), edgeScript: '', flociImage: '', edgeImage: '', shimDir: null,
     startShim: async () => {}, secrets: () => undefined,
   }, async () => {});
-  repoId = (await verify.addRepo(repoDir)).id;
+  repoId = (await verilizer.addRepo(repoDir)).id;
 });
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-const TEST = 'payments/src/test/java/com/example/pay/FeeVerifyTest.java';
+const TEST = 'payments/src/test/java/com/example/pay/FeeVerilizerTest.java';
 
 test('a Java run records with the JDK and Maven mise provides for the repo', async () => {
   const home = path.join(tmp, 'home');
   const wiz = new Wizualizer({
-    home, recorder, repo: (id) => verify.repo(id),
+    home, recorder, repo: (id) => verilizer.repo(id),
     tools: tools(() => ({ env: { JAVA_HOME: '/mise/java/temurin-17', PATH: '/mise/maven/bin:/mise/java/temurin-17/bin:/usr/bin' }, homes: { 'java@temurin-17': '/mise/java/temurin-17' } })),
   });
-  const repo = verify.repo(repoId);
-  await wiz.putTest(repo.id, { branch: 'feat/fee', path: TEST, content: 'class FeeVerifyTest { @Test void charges() {} }' });
+  const repo = verilizer.repo(repoId);
+  await wiz.putTest(repo.id, { branch: 'feat/fee', path: TEST, content: 'class FeeVerilizerTest { @Test void charges() {} }' });
   const run = await wiz.startRun(repo.id, { branch: 'feat/fee' });
   await wiz.idle();
   const done = wiz.getRun(repo.id, run.id);
@@ -86,8 +86,8 @@ test('a Java run records with the JDK and Maven mise provides for the repo', asy
 });
 
 test('without mise the run says what to install instead of using whatever JDK is around', async () => {
-  const wiz = new Wizualizer({ home: path.join(tmp, 'home'), recorder, repo: (id) => verify.repo(id), tools: tools(() => ({ problem: MISE_MISSING })) });
-  const repo = verify.repo(repoId);
+  const wiz = new Wizualizer({ home: path.join(tmp, 'home'), recorder, repo: (id) => verilizer.repo(id), tools: tools(() => ({ problem: MISE_MISSING })) });
+  const repo = verilizer.repo(repoId);
   const before = seen.length;
   const run = await wiz.startRun(repo.id, { branch: 'feat/fee' });
   await wiz.idle();

@@ -2,7 +2,7 @@
 // Usage: node dev/shots.mjs <outDir> [baseUrl]
 import { chromium } from "@playwright/test";
 
-const out = process.argv[2] || "/tmp/verify-shots";
+const out = process.argv[2] || "/tmp/verilizer-shots";
 const base = process.argv[3] || "http://127.0.0.1:8897";
 const sizes = [
   ["desktop", 1440, 1000],

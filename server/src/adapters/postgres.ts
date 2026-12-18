@@ -14,8 +14,8 @@ export interface RowChange {
 
 export interface DbConn { host: string; port: number; user: string; password: string; database: string }
 
-const CHANNEL = 'verify_rows';
-const FN = 'verify_capture';
+const CHANNEL = 'verilizer_rows';
+const FN = 'verilizer_capture';
 
 const CAPTURE_FN = `
 CREATE OR REPLACE FUNCTION ${FN}() RETURNS trigger LANGUAGE plpgsql AS $fn$
@@ -24,7 +24,7 @@ DECLARE
   n jsonb := CASE WHEN TG_OP <> 'DELETE' THEN to_jsonb(NEW) END;
   o jsonb := CASE WHEN TG_OP <> 'INSERT' THEN to_jsonb(OLD) END;
 BEGIN
-  IF current_setting('verify.quiet', true) = 'on' THEN RETURN NULL; END IF;
+  IF current_setting('verilizer.quiet', true) = 'on' THEN RETURN NULL; END IF;
   payload := jsonb_build_object('s', TG_TABLE_SCHEMA, 't', TG_TABLE_NAME, 'op', lower(TG_OP), 'new', n, 'old', o)::text;
   IF octet_length(payload) > 7800 THEN
     -- NOTIFY payloads stop at 8000 bytes: shorten long text values, then drop the old row if still too big
@@ -171,10 +171,10 @@ export class DbWatcher {
   async quietly(sql: string): Promise<void> {
     const c = await this.pool.connect();
     try {
-      await c.query(`SET verify.quiet = 'on'`);
+      await c.query(`SET verilizer.quiet = 'on'`);
       await c.query(sql);
     } finally {
-      try { await c.query(`RESET verify.quiet`); } catch { /* connection gone */ }
+      try { await c.query(`RESET verilizer.quiet`); } catch { /* connection gone */ }
       c.release();
     }
   }

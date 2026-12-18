@@ -1,10 +1,11 @@
 {
-  "name": "verify",
+  "name": "verilizer",
   "version": "0.1.0",
   "private": true,
   "description": "Run a repo's services for one branch in containers on floci, and watch logs, rows and queue messages live",
   "type": "module",
   "engines": { "node": ">=22" },
+  "bin": { "verilizer": "bin/verilizer.mjs" },
   "scripts": {
     "setup": "npm ci --prefix server --no-audit --no-fund && npm ci --prefix mcp --no-audit --no-fund && npm run build",
     "build": "npm run build --prefix server && npm run build --prefix mcp && npm run build --prefix web",

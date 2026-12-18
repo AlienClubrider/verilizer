@@ -15,11 +15,11 @@ export interface EntryPoint {
   presets: Preset[];
 }
 export interface SendResult { runId: string; response?: { status: number; headers?: Record<string, string>; body?: unknown; ms?: number } }
-export interface VerifyEvent { id?: number; ts?: number; runId?: string; type: string; [k: string]: unknown }
+export interface VerilizerEvent { id?: number; ts?: number; runId?: string; type: string; [k: string]: unknown }
 export interface Run {
   runId: string; entrypoint: string; state: string; startedAt?: number; finishedAt?: number;
-  request?: unknown; response?: SendResult["response"]; events?: VerifyEvent[];
+  request?: unknown; response?: SendResult["response"]; events?: VerilizerEvent[];
 }
 export interface DbTable { columns: Array<{ name: string; type: string }>; pk: string[]; rows: Array<Record<string, unknown>> }
-export interface QueueView { depth: number; history: VerifyEvent[] }
+export interface QueueView { depth: number; history: VerilizerEvent[] }
 export interface ScenarioRun { pass: boolean; steps: Array<{ ok: boolean; detail?: string }> }

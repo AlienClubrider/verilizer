@@ -94,7 +94,7 @@ async function startEnv(env) {
     await wait(250);
     s.status = "ready";
     emit(env, { type: "service", name: s.name, status: "ready" });
-    emit(env, { type: "log", service: s.name, raw: s.port ? `INFO  Listening on :${s.port} (env: verify, branch ${env.branch})` : `level=info msg="polling queue" queue=orders-queue wait_s=20`, ...parseLog(s.port ? `INFO  Listening on :${s.port} (env: verify, branch ${env.branch})` : `level=info msg="polling queue" queue=orders-queue wait_s=20`) });
+    emit(env, { type: "log", service: s.name, raw: s.port ? `INFO  Listening on :${s.port} (env: verilizer, branch ${env.branch})` : `level=info msg="polling queue" queue=orders-queue wait_s=20`, ...parseLog(s.port ? `INFO  Listening on :${s.port} (env: verilizer, branch ${env.branch})` : `level=info msg="polling queue" queue=orders-queue wait_s=20`) });
   }
   env.status = "ready";
 }
@@ -255,7 +255,7 @@ route("GET", "/api/repos/:repo/branches", ({ p }, res) =>
 );
 route("GET", "/api/envs", (q, res) => json(res, 200, [...envs.values()].map(pub)));
 route("POST", "/api/envs", async ({ body }, res) => {
-  if (!body || body.repo !== REPO.id) return fail(res, 404, "That repo isn't added to Verify yet.");
+  if (!body || body.repo !== REPO.id) return fail(res, 404, "That repo isn't added to Verilizer yet.");
   if (!BRANCHES.some((b) => b.name === body.branch)) return fail(res, 404, `No branch called ${body.branch}.`);
   const env = envs.get(envId(body.repo, body.branch)) || makeEnv(body.branch);
   startEnv(env);
@@ -342,22 +342,22 @@ route("GET", "/api/envs/:env/events", withEnv(({ env, req }, res) => {
 }));
 // Wizualizer runs (fake: two runs on feat/order-refunds, none elsewhere; the page is a stand-in for Wizualizer's own).
 const WIZ_T0 = Date.now() - 26 * 60000;
-const wizTest = (id, outcome, lines, message) => ({ id, file: "orders/tests/test_verify_refunds.py", outcome, html: `${id.replace(/[^\w.-]+/g, "_")}.html`, focus: "orders/refunds.py:12", lines, ...(message ? { message } : {}) });
+const wizTest = (id, outcome, lines, message) => ({ id, file: "orders/tests/test_verilizer_refunds.py", outcome, html: `${id.replace(/[^\w.-]+/g, "_")}.html`, focus: "orders/refunds.py:12", lines, ...(message ? { message } : {}) });
 const WIZ_RUNS = [
   {
     id: "w2", repo: "shop-orders", branch: "feat/order-refunds", base: "main", head: "8f2k41c", state: "finished", startedAt: WIZ_T0 + 20 * 60000, finishedAt: WIZ_T0 + 21 * 60000,
-    changedFiles: ["orders/refunds.py", "orders/routes.py", "billing/ledger.py"], testFiles: ["orders/tests/test_verify_refunds.py"],
+    changedFiles: ["orders/refunds.py", "orders/routes.py", "billing/ledger.py"], testFiles: ["orders/tests/test_verilizer_refunds.py"],
     tests: [
-      wizTest("tests/test_verify_refunds.py::test_full_refund", "passed", { "orders/refunds.py": { 12: "ran", 13: "ran", 14: "ran" } }),
-      wizTest("tests/test_verify_refunds.py::test_partial_refund", "passed", { "orders/refunds.py": { 12: "ran", 15: "ran", 16: "ran" } }),
-      wizTest("tests/test_verify_refunds.py::test_refund_twice_is_refused", "failed", { "orders/refunds.py": { 12: "ran", 17: "not_run" } }, "AssertionError: expected 409, got 202"),
+      wizTest("tests/test_verilizer_refunds.py::test_full_refund", "passed", { "orders/refunds.py": { 12: "ran", 13: "ran", 14: "ran" } }),
+      wizTest("tests/test_verilizer_refunds.py::test_partial_refund", "passed", { "orders/refunds.py": { 12: "ran", 15: "ran", 16: "ran" } }),
+      wizTest("tests/test_verilizer_refunds.py::test_refund_twice_is_refused", "failed", { "orders/refunds.py": { 12: "ran", 17: "not_run" } }, "AssertionError: expected 409, got 202"),
     ],
     summary: { tests: 3, passed: 2, failed: 1, changedLines: { ran: 7, notRun: 2, measured: 9 } },
   },
   {
     id: "w1", repo: "shop-orders", branch: "feat/order-refunds", base: "main", head: "77ab0e2", state: "finished", startedAt: WIZ_T0, finishedAt: WIZ_T0 + 60000,
-    changedFiles: ["orders/refunds.py"], testFiles: ["orders/tests/test_verify_refunds.py"],
-    tests: [wizTest("tests/test_verify_refunds.py::test_full_refund", "passed", { "orders/refunds.py": { 12: "ran", 13: "ran" } })],
+    changedFiles: ["orders/refunds.py"], testFiles: ["orders/tests/test_verilizer_refunds.py"],
+    tests: [wizTest("tests/test_verilizer_refunds.py::test_full_refund", "passed", { "orders/refunds.py": { 12: "ran", 13: "ran" } })],
     summary: { tests: 1, passed: 1, failed: 0, changedLines: { ran: 2, notRun: 4, measured: 6 } },
   },
 ];
@@ -402,4 +402,4 @@ const server = http.createServer(async (req, res) => {
 const first = makeEnv("feat/order-refunds");
 startEnv(first);
 
-server.listen(PORT, "127.0.0.1", () => console.log(`fake Verify server on http://127.0.0.1:${PORT} (speed ${SPEED})`));
+server.listen(PORT, "127.0.0.1", () => console.log(`fake Verilizer server on http://127.0.0.1:${PORT} (speed ${SPEED})`));

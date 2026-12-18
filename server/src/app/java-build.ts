@@ -1,4 +1,4 @@
-// How a `java:` service in verify.yaml is built: the repo's own Maven or Gradle on the JDK it asks for, in Docker.
+// How a `java:` service in verilizer.yaml is built: the repo's own Maven or Gradle on the JDK it asks for, in Docker.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,8 +13,8 @@ export function javaBuildPlan(checkout: string, modulePath: string, cfg: JavaSer
   const files = folderReader(checkout);
   const tc = detectJavaToolchain(files, modulePath);
   if (!tc) return { problem: `There is no pom.xml or build.gradle(.kts) in ${modulePath} or above it.` };
-  if (cfg.jdk) tc.jdk = { major: cfg.jdk, from: 'verify.yaml' };
-  const main = cfg.main ? { value: cfg.main, from: 'verify.yaml' } : findMainClass(files, tc.module);
+  if (cfg.jdk) tc.jdk = { major: cfg.jdk, from: 'verilizer.yaml' };
+  const main = cfg.main ? { value: cfg.main, from: 'verilizer.yaml' } : findMainClass(files, tc.module);
   if ('problem' in main) return { problem: main.problem };
   return { buildRoot: tc.buildRoot, dockerfile: javaDockerfile(tc, main.value, port), text: `${describeToolchain(tc)}, main ${main.value}` };
 }

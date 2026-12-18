@@ -12,14 +12,14 @@ services:
     watch: ["services/orders/**"]
   fulfillment:
     path: services/fulfillment
-    build: .verify/fulfillment.Dockerfile
+    build: .verilizer/fulfillment.Dockerfile
     env:
       DB_URL: "${db.orders.url}"
       QUEUE_URL: "${queue.order-events.url}"
     needs: [db.orders, queue.order-events]
     watch: ["services/fulfillment/**"]
 resources:
-  db.orders:          { type: postgres, seed: .verify/seed/orders.sql }
+  db.orders:          { type: postgres, seed: .verilizer/seed/orders.sql }
   queue.order-events: { type: sqs }
   topic.order-placed: { type: sns, subscribers: [queue.order-events] }
 stubs:
@@ -51,4 +51,4 @@ entrypoints:
     topic: topic.order-placed
     presets:
       - { name: Order 2 placed, body: { orderId: 2, sku: TEE-2, qty: 3 } }
-scenarios: .verify/scenarios
+scenarios: .verilizer/scenarios

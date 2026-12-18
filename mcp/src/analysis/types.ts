@@ -29,7 +29,7 @@ export interface BuildInfo {
   startFrom?: Finding | { file: string; line: 0; text: string };
   port?: { value: number } & (Finding | { file: ""; line: 0; text: string });
   runtimeVersion?: Finding & { value: string };
-  /** Java only: what Verify needs to build it itself with `java: {}` in verify.yaml. */
+  /** Java only: what Verilizer needs to build it itself with `java: {}` in verilizer.yaml. */
   java?: JavaBuild;
 }
 

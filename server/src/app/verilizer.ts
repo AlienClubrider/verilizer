@@ -2,14 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument, isMap, isSeq } from 'yaml';
-import { parseConfig } from '../domain/config.js';
+import { parseConfig, configFileName } from '../domain/config.js';
 import { parseScenario, scenarioToYaml, validScenarioName, type Scenario } from '../domain/scenario.js';
 import * as git from '../adapters/git.js';
 import { Environment, envIdFor, homeTag, removeEnvContainers, UserError, type Runtime } from './environment.js';
 
 export interface Repo { id: string; name: string; path: string }
 
-export class Verify {
+export class Verilizer {
   private repos: Repo[] = [];
   private envs = new Map<string, Environment>();
   private readonly reposFile: string;
@@ -23,11 +23,11 @@ export class Verify {
   async cleanupOrphans(): Promise<string[]> {
     const d = this.rt.docker;
     const ids = new Set<string>();
-    for (const c of await d.ps([`label=verify.home=${homeTag(this.rt.home)}`]).catch(() => [])) {
+    for (const c of await d.ps([`label=verilizer.home=${homeTag(this.rt.home)}`]).catch(() => [])) {
       const info = await d.inspectJson<{ Config: { Labels: Record<string, string> } }>(c).catch(() => null);
-      if (info?.Config.Labels['verify.env']) ids.add(info.Config.Labels['verify.env']);
+      if (info?.Config.Labels['verilizer.env']) ids.add(info.Config.Labels['verilizer.env']);
     }
-    for (const id of ids) await removeEnvContainers(d, id, `verify-${id}`);
+    for (const id of ids) await removeEnvContainers(d, id, `verilizer-${id}`);
     const wt = path.join(this.rt.home, 'worktrees');
     for (const dir of fs.existsSync(wt) ? fs.readdirSync(wt) : []) {
       const full = path.join(wt, dir);
@@ -80,12 +80,13 @@ export class Verify {
 
   // ---------- config ----------
   private configFile(id: string): string {
-    return path.join(this.repo(id).path, 'verify.yaml');
+    const dir = this.repo(id).path;
+    return path.join(dir, configFileName((n) => fs.existsSync(path.join(dir, n))));
   }
 
   getConfig(id: string): { yaml: string; ok: boolean; errors: string[]; config?: unknown } {
     const file = this.configFile(id);
-    if (!fs.existsSync(file)) throw new UserError(404, `Repo ${id} has no verify.yaml yet.`);
+    if (!fs.existsSync(file)) throw new UserError(404, `Repo ${id} has no verilizer.yaml yet.`);
     const yaml = fs.readFileSync(file, 'utf8');
     const parsed = parseConfig(yaml);
     return parsed.ok ? { yaml, ok: true, errors: [], config: parsed.config } : { yaml, ok: false, errors: parsed.errors };
@@ -99,23 +100,23 @@ export class Verify {
 
   putConfig(id: string, yaml: unknown): { ok: boolean; errors: string[] } {
     const v = this.validate(yaml);
-    if (!v.ok) throw new UserError(400, `verify.yaml was not saved: ${v.errors.join(' ')}`);
+    if (!v.ok) throw new UserError(400, `verilizer.yaml was not saved: ${v.errors.join(' ')}`);
     fs.writeFileSync(this.configFile(id), yaml as string);
     return v;
   }
 
-  /** Replace one entry point's presets in verify.yaml, keeping the rest of the file (comments too). */
+  /** Replace one entry point's presets in verilizer.yaml, keeping the rest of the file (comments too). */
   putPresets(id: string, entrypoint: string, presets: unknown): { presets: unknown[] } {
     if (!Array.isArray(presets) || presets.some((p) => typeof p !== 'object' || p === null || typeof (p as { name?: unknown }).name !== 'string')) {
       throw new UserError(400, 'Send presets as a list of { name, headers?, body? }.');
     }
     const file = this.configFile(id);
-    if (!fs.existsSync(file)) throw new UserError(404, `Repo ${id} has no verify.yaml yet.`);
+    if (!fs.existsSync(file)) throw new UserError(404, `Repo ${id} has no verilizer.yaml yet.`);
     const doc = parseDocument(fs.readFileSync(file, 'utf8'));
     const eps = doc.get('entrypoints');
-    if (!isSeq(eps)) throw new UserError(404, `verify.yaml has no entry point ${entrypoint}.`);
+    if (!isSeq(eps)) throw new UserError(404, `verilizer.yaml has no entry point ${entrypoint}.`);
     const node = eps.items.find((n) => isMap(n) && n.get('id') === entrypoint);
-    if (!node || !isMap(node)) throw new UserError(404, `verify.yaml has no entry point ${entrypoint}.`);
+    if (!node || !isMap(node)) throw new UserError(404, `verilizer.yaml has no entry point ${entrypoint}.`);
     node.set('presets', doc.createNode(presets.map((p) => {
       const { name, headers, body } = p as { name: string; headers?: unknown; body?: unknown };
       return { name, ...(headers && Object.keys(headers).length ? { headers } : {}), ...(body !== undefined ? { body } : {}) };
@@ -135,9 +136,10 @@ export class Verify {
   // ---------- scenarios ----------
   private scenarioDir(id: string): string {
     const repo = this.repo(id);
-    let dir = '.verify/scenarios';
+    let dir = '.verilizer/scenarios';
     try {
-      const parsed = parseConfig(fs.readFileSync(this.configFile(id), 'utf8'));
+      const file = this.configFile(id);
+      const parsed = parseConfig(fs.readFileSync(file, 'utf8'), path.basename(file));
       if (parsed.ok) dir = parsed.config.scenarios;
     } catch { /* default */ }
     const full = path.resolve(repo.path, dir);

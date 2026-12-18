@@ -2,7 +2,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Verify } from '../../app/verify.js';
+import type { Verilizer } from '../../app/verilizer.js';
 import { UserError } from '../../app/environment.js';
 import type { Stored } from '../../domain/events.js';
 import type { Wizualizer } from '../../app/wizualizer.js';
@@ -14,7 +14,7 @@ interface Route { method: string; re: RegExp; keys: string[]; fn: Handler }
 const NO_BODY = Symbol('handled');
 const MAX_BODY = 5 * 1024 * 1024;
 
-export function createApi(verify: Verify, webDir: string | null, wiz?: Wizualizer): http.Server {
+export function createApi(verilizer: Verilizer, webDir: string | null, wiz?: Wizualizer): http.Server {
   const routes: Route[] = [];
   const on = (method: string, pattern: string, fn: Handler) => {
     const keys: string[] = [];
@@ -27,18 +27,18 @@ export function createApi(verify: Verify, webDir: string | null, wiz?: Wizualize
   };
 
   on('GET', '/api/health', () => ({ ok: true }));
-  on('GET', '/api/repos', () => verify.listRepos());
-  on('POST', '/api/repos', (_, b) => verify.addRepo(b?.path));
-  on('GET', '/api/repos/:repo/branches', (p) => verify.branches(p.repo));
-  on('GET', '/api/repos/:repo/config', (p) => verify.getConfig(p.repo));
-  on('PUT', '/api/repos/:repo/config', (p, b) => verify.putConfig(p.repo, b?.yaml));
-  on('POST', '/api/repos/:repo/config/validate', (p, b) => { verify.repo(p.repo); return verify.validate(b?.yaml); });
-  on('PUT', '/api/repos/:repo/entrypoints/:id/presets', (p, b) => verify.putPresets(p.repo, p.id, Array.isArray(b) ? b : b?.presets));
-  on('GET', '/api/repos/:repo/scenarios', (p) => verify.listScenarios(p.repo));
-  on('PUT', '/api/repos/:repo/scenarios/:name', (p, b) => verify.putScenario(p.repo, p.name, b));
+  on('GET', '/api/repos', () => verilizer.listRepos());
+  on('POST', '/api/repos', (_, b) => verilizer.addRepo(b?.path));
+  on('GET', '/api/repos/:repo/branches', (p) => verilizer.branches(p.repo));
+  on('GET', '/api/repos/:repo/config', (p) => verilizer.getConfig(p.repo));
+  on('PUT', '/api/repos/:repo/config', (p, b) => verilizer.putConfig(p.repo, b?.yaml));
+  on('POST', '/api/repos/:repo/config/validate', (p, b) => { verilizer.repo(p.repo); return verilizer.validate(b?.yaml); });
+  on('PUT', '/api/repos/:repo/entrypoints/:id/presets', (p, b) => verilizer.putPresets(p.repo, p.id, Array.isArray(b) ? b : b?.presets));
+  on('GET', '/api/repos/:repo/scenarios', (p) => verilizer.listScenarios(p.repo));
+  on('PUT', '/api/repos/:repo/scenarios/:name', (p, b) => verilizer.putScenario(p.repo, p.name, b));
 
   if (wiz) {
-    // Wizualizer runs: temporary tests per branch (kept in Verify's home, never in the repo) and their recordings.
+    // Wizualizer runs: temporary tests per branch (kept in Verilizer's home, never in the repo) and their recordings.
     on('GET', '/api/repos/:repo/wizualizer/tests', (p, _, q) => wiz.listTests(p.repo, q.get('branch')));
     on('PUT', '/api/repos/:repo/wizualizer/tests', (p, b) => wiz.putTest(p.repo, b));
     on('DELETE', '/api/repos/:repo/wizualizer/tests', (p, _, q) => wiz.deleteTest(p.repo, q.get('branch'), q.get('path')));
@@ -57,12 +57,12 @@ export function createApi(verify: Verify, webDir: string | null, wiz?: Wizualize
     });
   }
 
-  on('GET', '/api/envs', () => verify.listEnvs());
-  on('POST', '/api/envs', async (_, b, __, ___, res) => { const env = await verify.startEnv(b?.repo, b?.branch); res.statusCode = 202; return env.view(); });
-  on('GET', '/api/envs/:env', (p) => verify.env(p.env).view());
-  on('DELETE', '/api/envs/:env', async (p) => { await verify.deleteEnv(p.env); return { ok: true }; });
-  on('POST', '/api/envs/:env/reset', async (p) => { const env = verify.env(p.env); await env.reset(); return env.view(); });
-  on('GET', '/api/envs/:env/entrypoints', (p) => verify.env(p.env).entrypoints().map((e) => {
+  on('GET', '/api/envs', () => verilizer.listEnvs());
+  on('POST', '/api/envs', async (_, b, __, ___, res) => { const env = await verilizer.startEnv(b?.repo, b?.branch); res.statusCode = 202; return env.view(); });
+  on('GET', '/api/envs/:env', (p) => verilizer.env(p.env).view());
+  on('DELETE', '/api/envs/:env', async (p) => { await verilizer.deleteEnv(p.env); return { ok: true }; });
+  on('POST', '/api/envs/:env/reset', async (p) => { const env = verilizer.env(p.env); await env.reset(); return env.view(); });
+  on('GET', '/api/envs/:env/entrypoints', (p) => verilizer.env(p.env).entrypoints().map((e) => {
     const out: Record<string, unknown> = { id: e.id, kind: e.kind };
     for (const k of ['service', 'queue', 'topic', 'bucket', 'key', 'schedule', 'method', 'path', 'source'] as const) if (e[k] !== undefined) out[k] = e[k];
     out.presets = e.presets.map((x) => ({ name: x.name, headers: x.headers ?? {}, body: x.body ?? null }));
@@ -70,25 +70,25 @@ export function createApi(verify: Verify, webDir: string | null, wiz?: Wizualize
   }));
   on('POST', '/api/envs/:env/send', (p, b) => {
     if (!b || typeof b.entrypoint !== 'string') throw new UserError(400, 'Give entrypoint (an entry point id).');
-    return verify.env(p.env).send(b);
+    return verilizer.env(p.env).send(b);
   });
-  on('GET', '/api/envs/:env/runs', (p) => verify.env(p.env).runList());
+  on('GET', '/api/envs/:env/runs', (p) => verilizer.env(p.env).runList());
   on('GET', '/api/envs/:env/runs/:runId', (p) => {
-    const r = verify.env(p.env).runView(p.runId);
+    const r = verilizer.env(p.env).runView(p.runId);
     if (!r) throw new UserError(404, `There is no run ${p.runId}.`);
     return r;
   });
-  on('GET', '/api/envs/:env/db/:resource/tables', (p) => verify.env(p.env).db(p.resource).tables());
+  on('GET', '/api/envs/:env/db/:resource/tables', (p) => verilizer.env(p.env).db(p.resource).tables());
   on('GET', '/api/envs/:env/db/:resource/tables/:table', async (p, _, q) => {
-    const t = await verify.env(p.env).db(p.resource).rows(p.table, intParam(q, 'limit', 100));
+    const t = await verilizer.env(p.env).db(p.resource).rows(p.table, intParam(q, 'limit', 100));
     if (!t) throw new UserError(404, `Database ${p.resource} has no table ${p.table}.`);
     return t;
   });
-  on('GET', '/api/envs/:env/queues/:resource', (p) => verify.env(p.env).queue(p.resource));
-  on('GET', '/api/envs/:env/logs', (p, _, q) => verify.env(p.env).logs(q.get('service') || undefined, intParam(q, 'limit', 200), intParam(q, 'before', 0) || undefined));
-  on('POST', '/api/envs/:env/scenarios/:name/run', (p) => verify.runScenario(p.env, p.name));
+  on('GET', '/api/envs/:env/queues/:resource', (p) => verilizer.env(p.env).queue(p.resource));
+  on('GET', '/api/envs/:env/logs', (p, _, q) => verilizer.env(p.env).logs(q.get('service') || undefined, intParam(q, 'limit', 200), intParam(q, 'before', 0) || undefined));
+  on('POST', '/api/envs/:env/scenarios/:name/run', (p) => verilizer.runScenario(p.env, p.name));
   on('GET', '/api/envs/:env/events', (p, _, q, req, res) => {
-    const env = verify.env(p.env);
+    const env = verilizer.env(p.env);
     const last = Number(req.headers['last-event-id'] ?? q.get('lastEventId') ?? 0) || 0;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
     res.write('retry: 2000\n\n');

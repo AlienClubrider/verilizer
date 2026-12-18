@@ -38,7 +38,7 @@ test('every service container gets the AWS and Spring defaults without being ask
   assert.equal(env.FOO, 'bar');
 });
 
-test('a value set in verify.yaml wins over a default', () => {
+test('a value set in verilizer.yaml wins over a default', () => {
   const env = envFor('SPRING_CLOUD_AWS_ENDPOINT: "http://elsewhere:4566", SPRING_CLOUD_AWS_S3_PATH_STYLE_ACCESS_ENABLED: "false", AWS_REGION: eu-west-1');
   assert.equal(env.SPRING_CLOUD_AWS_ENDPOINT, 'http://elsewhere:4566');
   assert.equal(env.SPRING_CLOUD_AWS_S3_PATH_STYLE_ACCESS_ENABLED, 'false');

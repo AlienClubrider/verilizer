@@ -1,4 +1,4 @@
-// verify.yaml: shape, parsing and validation with plain-sentence errors.
+// verilizer.yaml: shape, parsing and validation with plain-sentence errors.
 import { parse as parseYaml, YAMLParseError } from 'yaml';
 
 export type ResourceType = 'postgres' | 'sqs' | 'sns' | 's3';
@@ -11,7 +11,7 @@ export interface ServiceConfig {
   build?: string;
   dockerfile?: string;
   image?: string;
-  /** Verify builds the Java module at `path` itself (Maven or Gradle, on the JDK the repo asks for). */
+  /** Verilizer builds the Java module at `path` itself (Maven or Gradle, on the JDK the repo asks for). */
   java?: JavaServiceConfig;
   port?: number;
   health?: string;
@@ -67,7 +67,7 @@ export interface EntrypointConfig {
   presets: Preset[];
 }
 
-export interface VerifyConfig {
+export interface VerilizerConfig {
   version: 1;
   services: Record<string, ServiceConfig>;
   resources: Record<string, ResourceConfig>;
@@ -76,7 +76,7 @@ export interface VerifyConfig {
   scenarios: string;
 }
 
-export type ParseResult = { ok: true; config: VerifyConfig; errors: [] } | { ok: false; errors: string[] };
+export type ParseResult = { ok: true; config: VerilizerConfig; errors: [] } | { ok: false; errors: string[] };
 
 const NAME = /^[a-z0-9][a-z0-9._-]*$/i;
 const PLACEHOLDER = /\$\{([^}]*)\}/g;
@@ -97,20 +97,29 @@ export function resourcePrefix(type: ResourceType): string {
   return Object.entries(PREFIX_TYPE).find(([, t]) => t === type)![0];
 }
 
-export function parseConfig(text: string): ParseResult {
+export const CONFIG_FILE = 'verilizer.yaml';
+/** The name before the rename to Verilizer; still read when a folder has no verilizer.yaml. */
+export const OLD_CONFIG_FILE = 'verify.yaml';
+
+/** Which config file name a folder uses: verilizer.yaml, else an existing verify.yaml, else verilizer.yaml (to create). */
+export function configFileName(has: (name: string) => boolean): string {
+  return !has(CONFIG_FILE) && has(OLD_CONFIG_FILE) ? OLD_CONFIG_FILE : CONFIG_FILE;
+}
+
+export function parseConfig(text: string, fileName = CONFIG_FILE): ParseResult {
   let raw: unknown;
   try {
     raw = parseYaml(text);
   } catch (e) {
     const where = e instanceof YAMLParseError && e.linePos ? ` on line ${e.linePos[0].line}` : '';
-    return { ok: false, errors: [`verify.yaml is not valid YAML${where}: ${(e as Error).message.split('\n')[0]}`] };
+    return { ok: false, errors: [`verilizer.yaml is not valid YAML${where}: ${(e as Error).message.split('\n')[0]}`] };
   }
-  return validateConfig(raw);
+  return validateConfig(raw, fileName);
 }
 
-export function validateConfig(raw: unknown): ParseResult {
+export function validateConfig(raw: unknown, fileName = CONFIG_FILE): ParseResult {
   const errors: string[] = [];
-  if (!isObj(raw)) return { ok: false, errors: ['verify.yaml must be a mapping with version, services and resources.'] };
+  if (!isObj(raw)) return { ok: false, errors: ['verilizer.yaml must be a mapping with version, services and resources.'] };
   if (raw.version !== 1) errors.push('version must be 1.');
 
   const services: Record<string, ServiceConfig> = {};
@@ -248,12 +257,12 @@ export function validateConfig(raw: unknown): ParseResult {
       source: e.source as string | undefined, presets,
     });
   }
-  if (raw.scenarios !== undefined && typeof raw.scenarios !== 'string') errors.push('scenarios must be a folder path, like .verify/scenarios.');
+  if (raw.scenarios !== undefined && typeof raw.scenarios !== 'string') errors.push('scenarios must be a folder path, like .verilizer/scenarios.');
 
   if (errors.length) return { ok: false, errors };
   return {
     ok: true, errors: [],
-    config: { version: 1, services, resources, stubs, entrypoints, scenarios: (raw.scenarios as string | undefined) ?? '.verify/scenarios' },
+    config: { version: 1, services, resources, stubs, entrypoints, scenarios: (raw.scenarios as string | undefined) ?? (fileName === OLD_CONFIG_FILE ? '.verify/scenarios' : '.verilizer/scenarios') },
   };
 }
 
@@ -261,7 +270,7 @@ function placeholderProblem(expr: string, resources: Record<string, ResourceConf
   const parts = expr.split('.');
   if (parts[0] === 'secret') return parts.length === 2 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(parts[1]) ? null : 'but a secret looks like ${secret.NAME}.';
   const fields = PLACEHOLDER_FIELDS[parts[0]];
-  if (!fields || parts.length < 3) return 'which is not a value Verify knows. Use db.X.url, db.X.jdbcUrl, queue.X.url, topic.X.arn, bucket.X.name, stub.X.url or secret.NAME.';
+  if (!fields || parts.length < 3) return 'which is not a value Verilizer knows. Use db.X.url, db.X.jdbcUrl, queue.X.url, topic.X.arn, bucket.X.name, stub.X.url or secret.NAME.';
   const field = parts[parts.length - 1];
   const name = parts.slice(1, -1).join('.');
   if (!fields.includes(field)) return `but ${parts[0]} values are ${fields.join(', ')}.`;

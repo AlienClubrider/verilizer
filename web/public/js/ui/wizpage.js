@@ -147,13 +147,13 @@ export class WizPage {
       body.innerHTML = `<div class="wcard"><b>${title}</b>${text}${extra}</div>`;
     };
     if (this.error) return card("Couldn't load Wizualizer runs", esc(this.error));
-    if (!this.repo) return card("No repo yet", "Add a repo to Verify, then pick a branch in the top menu.");
+    if (!this.repo) return card("No repo yet", "Add a repo to Verilizer, then pick a branch in the top menu.");
     if (!this.branch) return card("Pick a branch", "Wizualizer runs are kept per branch.");
     if (!this.loaded) return card("Loading…", "");
     if (!this.runs.length) {
       return card(
         `No Wizualizer runs for <span class="mono">${esc(this.branch)}</span> yet`,
-        "Ask your agent, with the Verify MCP added: <q>Write temporary tests for this branch's changes and run Wizualizer.</q>",
+        "Ask your agent, with the Verilizer MCP added: <q>Write temporary tests for this branch's changes and run Wizualizer.</q>",
         `<ol><li><span class="mono">changed_entrypoints</span> finds the entry points that reach the change</li><li><span class="mono">wiz_add_test</span> keeps each test outside the repo</li><li><span class="mono">wiz_run</span> records them; the run shows up here</li></ol>`,
       );
     }

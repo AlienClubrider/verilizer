@@ -87,7 +87,7 @@ function refreshStatus() {
   const env = S.env;
   path.setAction(null);
   if (S.error && (!env || env.status !== "ready")) return path.setStatus("fail", S.error);
-  if (!S.repos.length) return path.setStatus("off", "No repos added yet. Ask the Verify MCP to set one up.");
+  if (!S.repos.length) return path.setStatus("off", "No repos added yet. Ask the Verilizer MCP to set one up.");
   if (!S.branch) return path.setStatus("off", "Pick a branch to start its environment.");
   if (!env || env.status === "stopped") {
     path.setAction("Start", "play", () => envAction("Starting", () => api.startEnv(S.repo, S.branch)));
@@ -131,7 +131,7 @@ async function boot() {
     refreshStatus();
     return;
   }
-  const saved = store.get("verify-repo");
+  const saved = store.get("verilizer-repo");
   const repo = S.repos.find((r) => r.id === saved) || S.repos[0];
   if (!repo) {
     renderMenu();
@@ -146,7 +146,7 @@ async function boot() {
 
 async function loadRepo(id) {
   S.repo = id;
-  store.set("verify-repo", id);
+  store.set("verilizer-repo", id);
   S.error = "";
   try {
     [S.branches, S.envs] = await Promise.all([api.branches(id), api.envs()]);
@@ -158,7 +158,7 @@ async function loadRepo(id) {
     (l) => scenarios.set(l),
     () => scenarios.set([]),
   );
-  const saved = store.get(`verify-branch:${id}`);
+  const saved = store.get(`verilizer-branch:${id}`);
   const ready = S.envs.find((e) => e.repo === id && e.status === "ready");
   const pick =
     S.branches.find((b) => b.name === saved) || S.branches.find((b) => ready && b.name === ready.branch) || S.branches.find((b) => b.default) || S.branches[0];
@@ -168,7 +168,7 @@ async function loadRepo(id) {
 async function selectBranch(name, { start }) {
   S.branch = name;
   wiz.setTarget(S.repo, name);
-  if (name) store.set(`verify-branch:${S.repo}`, name);
+  if (name) store.set(`verilizer-branch:${S.repo}`, name);
   S.error = "";
   let env = S.envs.find((e) => e.repo === S.repo && e.branch === name) || null;
   if (name && start && (!env || env.status === "stopped" || env.status === "failed")) {
@@ -422,4 +422,4 @@ function backToLive() {
 
 boot();
 // For tests and debugging in the console.
-Object.assign(window, { __verify: { S, grid } });
+Object.assign(window, { __verilizer: { S, grid } });

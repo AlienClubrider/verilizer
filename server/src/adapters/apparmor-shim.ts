@@ -1,12 +1,12 @@
-// Homelab-only dev shim. OFF unless VERIFY_APPARMOR_SHIM=1.
+// Homelab-only dev shim. OFF unless VERILIZER_APPARMOR_SHIM=1.
 //
 // Some hosts (an unprivileged Proxmox LXC, for example) run Docker but cannot load AppArmor profiles, so every
-// container must be started with `--security-opt apparmor=unconfined`. Verify does that for the containers it starts
+// container must be started with `--security-opt apparmor=unconfined`. Verilizer does that for the containers it starts
 // itself, but floci starts its own containers (the real Postgres behind RDS) through the Docker socket and has no
 // setting for security options. This shim is a Docker API socket that floci is given instead of the real one: it
 // forwards every call unchanged to /var/run/docker.sock and its only rewrite is adding apparmor=unconfined to
 // container-create calls. Unix socket only (no TCP), owned by the current user with mode 0600, and it lives only
-// while a Verify env is running.
+// while a Verilizer env is running.
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -86,7 +86,7 @@ export class AppArmorShim {
       res.on('close', () => up.destroy());
       up.on('error', (e) => {
         if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ message: `verify apparmor shim: ${e.message}` }));
+        res.end(JSON.stringify({ message: `verilizer apparmor shim: ${e.message}` }));
       });
       if (body) up.end(body);
       else req.pipe(up);

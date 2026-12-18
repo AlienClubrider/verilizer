@@ -13,7 +13,7 @@ async function call(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("Can't reach the Verify server. Check that it is running.");
+    throw new ApiError("Can't reach the Verilizer server. Check that it is running.");
   }
   const text = await res.text();
   let data = null;

@@ -1,6 +1,6 @@
 // End to end on real Docker + floci with examples/shop: start envs for two branches, send an http request and an
 // SQS message, and check the db / queue / log / stub events arrive over SSE, tied to the run that caused them.
-// Needs Docker. On hosts that cannot load AppArmor profiles run it with VERIFY_APPARMOR_SHIM=1.
+// Needs Docker. On hosts that cannot load AppArmor profiles run it with VERILIZER_APPARMOR_SHIM=1.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ let tmp = '';
 const log = (...a: unknown[]) => console.log('[e2e]', ...a);
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-e2e-'));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-e2e-'));
   execFileSync('sh', [path.join(examples, 'make-shop-repo.sh'), path.join(tmp, 'shop')]);
   app = await startServer({ ...settingsFromEnv(), port: 0, host: '127.0.0.1', home: path.join(tmp, 'home'), webDir: null });
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -147,7 +147,7 @@ test('shop: two branch envs, live events, reset, scenario, delete', { timeout: 9
   const mid = sqs.body.response.body.messageId;
   const a2 = await stream.waitFor('sqs arrived', (e) => e.type === 'queue' && e.messageId === mid && e.state === 'arrived');
   assert.equal(a2.runId, runB);
-  assert.equal(a2.attributes['verify-run-id'], runB);
+  assert.equal(a2.attributes['verilizer-run-id'], runB);
   await stream.waitFor('sqs received', (e) => e.type === 'queue' && e.messageId === mid && e.state === 'received');
   const d2 = await stream.waitFor('sqs deleted', (e) => e.type === 'queue' && e.messageId === mid && e.state === 'deleted');
   assert.equal(d2.runId, runB);
@@ -209,10 +209,10 @@ test('shop: two branch envs, live events, reset, scenario, delete', { timeout: 9
   // --- delete removes containers, networks, volumes and worktrees
   for (const id of ['shop--main', 'shop--feature-gift-note']) assert.equal((await call('DELETE', `/api/envs/${id}`)).status, 200);
   const docker = (...a: string[]) => execFileSync('docker', a, { encoding: 'utf8' }).trim();
-  assert.equal(docker('ps', '-a', '--filter', 'label=verify.env', '--format', '{{.Names}}'), '');
-  assert.equal(docker('network', 'ls', '--filter', 'name=verify-shop', '--format', '{{.Name}}'), '');
+  assert.equal(docker('ps', '-a', '--filter', 'label=verilizer.env', '--format', '{{.Names}}'), '');
+  assert.equal(docker('network', 'ls', '--filter', 'name=verilizer-shop', '--format', '{{.Name}}'), '');
   assert.equal(docker('ps', '-a', '--filter', 'name=floci-aws-v', '--format', '{{.Names}}'), '');
   assert.equal(docker('volume', 'ls', '-q', '--filter', 'label=floci=true'), '');
   assert.deepEqual(fs.readdirSync(path.join(tmp, 'home', 'worktrees')), []);
-  assert.equal(execFileSync('git', ['-C', path.join(tmp, 'shop'), 'status', '--porcelain'], { encoding: 'utf8' }).trim().replace(/^\?\? \.verify\/scenarios\/wrong-status\.yaml$/, ''), '', "the user's working tree is untouched");
+  assert.equal(execFileSync('git', ['-C', path.join(tmp, 'shop'), 'status', '--porcelain'], { encoding: 'utf8' }).trim().replace(/^\?\? \.verilizer\/scenarios\/wrong-status\.yaml$/, ''), '', "the user's working tree is untouched");
 });

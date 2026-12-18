@@ -1,8 +1,8 @@
 {
-  "name": "verify-server",
+  "name": "verilizer-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Verify runner: branch environments on Docker + floci, HTTP API and live events",
+  "description": "Verilizer runner: branch environments on Docker + floci, HTTP API and live events",
   "type": "module",
   "engines": { "node": ">=22" },
   "main": "dist/src/main.js",

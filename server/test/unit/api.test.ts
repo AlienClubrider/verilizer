@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApi } from '../../src/adapters/http/api.js';
-import { Verify } from '../../src/app/verify.js';
+import { Verilizer } from '../../src/app/verilizer.js';
 import { Docker } from '../../src/adapters/docker.js';
 
 const examples = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../examples');
@@ -19,16 +19,16 @@ let tmp = '';
 let repoDir = '';
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-api-'));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-api-'));
   repoDir = path.join(tmp, 'shop');
   execFileSync('sh', [path.join(examples, 'make-shop-repo.sh'), repoDir]);
-  const verify = new Verify({
+  const verilizer = new Verilizer({
     docker: new Docker({ unconfined: false }), home: path.join(tmp, 'home'), edgeScript: '', flociImage: '', edgeImage: '', shimDir: null,
     startShim: async () => {}, secrets: () => undefined,
   }, async () => {});
   fs.mkdirSync(path.join(tmp, 'web'));
   fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<h1>screen</h1>');
-  server = createApi(verify, path.join(tmp, 'web'));
+  server = createApi(verilizer, path.join(tmp, 'web'));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -64,14 +64,14 @@ test('config: read, validate, refuse a broken save', async () => {
   assert.deepEqual(v.body, { ok: false, errors: ['version must be 1.', 'services must list at least one service.'] });
   const put = await call('PUT', '/api/repos/shop/config', { yaml: 'version: 1\n' });
   assert.equal(put.status, 400);
-  assert.match(fs.readFileSync(path.join(repoDir, 'verify.yaml'), 'utf8'), /orders-api/, 'file unchanged');
+  assert.match(fs.readFileSync(path.join(repoDir, 'verilizer.yaml'), 'utf8'), /orders-api/, 'file unchanged');
 });
 
-test('presets are saved back into verify.yaml, comments kept', async () => {
-  fs.writeFileSync(path.join(repoDir, 'verify.yaml'), '# my comment\n' + fs.readFileSync(path.join(repoDir, 'verify.yaml'), 'utf8'));
+test('presets are saved back into verilizer.yaml, comments kept', async () => {
+  fs.writeFileSync(path.join(repoDir, 'verilizer.yaml'), '# my comment\n' + fs.readFileSync(path.join(repoDir, 'verilizer.yaml'), 'utf8'));
   const r = await call('PUT', '/api/repos/shop/entrypoints/create-order/presets', [{ name: 'Big order', headers: {}, body: { sku: 'B', qty: 9 } }]);
   assert.equal(r.status, 200);
-  const text = fs.readFileSync(path.join(repoDir, 'verify.yaml'), 'utf8');
+  const text = fs.readFileSync(path.join(repoDir, 'verilizer.yaml'), 'utf8');
   assert.match(text, /^# my comment/);
   assert.match(text, /Big order/);
   assert.doesNotMatch(text, /Simple order/);
@@ -84,7 +84,7 @@ test('scenarios: list, save, refuse bad ones', async () => {
   assert.equal(list.body[0].steps[0].entrypoint, 'create-order');
   const saved = await call('PUT', '/api/repos/shop/scenarios/just-get', { steps: [{ entrypoint: 'get-order', expect: { status: 200 } }] });
   assert.equal(saved.status, 200);
-  assert.ok(fs.existsSync(path.join(repoDir, '.verify/scenarios/just-get.yaml')));
+  assert.ok(fs.existsSync(path.join(repoDir, '.verilizer/scenarios/just-get.yaml')));
   assert.equal((await call('PUT', '/api/repos/shop/scenarios/x', { steps: [{ entrypoint: 'a', expect: { rows: 1 } }] })).status, 400);
   assert.equal((await call('PUT', '/api/repos/shop/scenarios/..%2Fescape', { steps: [{ entrypoint: 'a' }] })).status, 400);
 });

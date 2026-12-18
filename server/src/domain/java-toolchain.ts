@@ -22,7 +22,7 @@ export interface JavaToolchain {
   wrapper: boolean;
   /** JDK feature version the code is built for, vendor when a pin file names one. */
   jdk: { major: number; vendor?: string; from: string };
-  /** Maven or Gradle version, from the wrapper or a pin file; undefined = Verify's default. */
+  /** Maven or Gradle version, from the wrapper or a pin file; undefined = Verilizer's default. */
   toolVersion?: Pinned;
   /** Gradle project path of the module (":" for the root), guessed from its folder. */
   gradleProject?: string;
@@ -229,7 +229,7 @@ function gradleJdk(r: RepoReader, module: string, root: string): { major: number
   return null;
 }
 
-/** Everything Verify needs to build and test the Java module in `dir`, or null when no pom.xml or build.gradle is above it. */
+/** Everything Verilizer needs to build and test the Java module in `dir`, or null when no pom.xml or build.gradle is above it. */
 export function detectJavaToolchain(r: RepoReader, dir: string): JavaToolchain | null {
   const build = detectBuild(r, dir);
   if (!build) return null;
@@ -240,7 +240,7 @@ export function detectJavaToolchain(r: RepoReader, dir: string): JavaToolchain |
     if (n) jdk = { major: n, ...(jdkVendor(pins.java.value) ? { vendor: jdkVendor(pins.java.value) } : {}), from: pins.java.from };
   }
   jdk ??= (build.tool === 'maven' ? pomJdk(r, build.module, build.buildRoot) : gradleJdk(r, build.module, build.buildRoot))
-    ?? { major: DEFAULT_JDK, from: 'Verify default (the repo names no JDK version)' };
+    ?? { major: DEFAULT_JDK, from: 'Verilizer default (the repo names no JDK version)' };
   const toolVersion = wrapperVersion(r, build.buildRoot, build.tool) ?? pins[build.tool];
   return { ...build, jdk, ...(toolVersion ? { toolVersion } : {}) };
 }
@@ -324,10 +324,10 @@ export function findMainClass(r: RepoReader, module: string): { value: string; f
   }
   if (mains.length === 1) return mains[0];
   if (!mains.length) return { problem: `No main class in ${join(module, 'src/main/java')} (no @SpringBootApplication and no main method).` };
-  return { problem: `${mains.length} classes in ${module} have a main method (${mains.map((m) => m.value).join(', ')}); name one with java: { main: ... } in verify.yaml.` };
+  return { problem: `${mains.length} classes in ${module} have a main method (${mains.map((m) => m.value).join(', ')}); name one with java: { main: ... } in verilizer.yaml.` };
 }
 
-// ---------- Dockerfile for a service Verify builds itself ----------
+// ---------- Dockerfile for a service Verilizer builds itself ----------
 
 export interface JavaImages { build: string; run: string; command: string }
 
@@ -340,13 +340,13 @@ export function javaImages(tc: JavaToolchain): JavaImages {
   return { build: `gradle:${tc.toolVersion?.value ?? defaultGradle(tc.jdk.major)}-jdk${jdk}`, run, command: 'gradle' };
 }
 
-/** Gradle init script: a verifyRuntime task in every Java project that gathers the main classes, resources and runtime jars. */
+/** Gradle init script: a verilizerRuntime task in every Java project that gathers the main classes, resources and runtime jars. */
 export const GRADLE_RUNTIME_INIT = `allprojects {
   plugins.withId('java') {
-    tasks.register('verifyRuntime', Sync) {
+    tasks.register('verilizerRuntime', Sync) {
       def cp = sourceSets.main.runtimeClasspath
       dependsOn(cp)
-      into(layout.buildDirectory.dir('verify-runtime'))
+      into(layout.buildDirectory.dir('verilizer-runtime'))
       from(cp.filter { it.isFile() && it.name.endsWith('.jar') }) { into 'lib' }
       from(cp.filter { it.isDirectory() }) { into 'classes' }
       duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -355,8 +355,8 @@ export const GRADLE_RUNTIME_INIT = `allprojects {
 }
 `;
 
-export const CACHE_IDS = { maven: 'verify-java-m2', gradle: 'verify-java-gradle' } as const;
-export const BUILD_SECRETS = { maven: 'verify-maven-settings', gradle: 'verify-gradle-properties' } as const;
+export const CACHE_IDS = { maven: 'verilizer-java-m2', gradle: 'verilizer-java-gradle' } as const;
+export const BUILD_SECRETS = { maven: 'verilizer-maven-settings', gradle: 'verilizer-gradle-properties' } as const;
 
 /**
  * A two-stage Dockerfile for a Java service, built with the build root as context: compile with the repo's own
@@ -368,7 +368,7 @@ export function javaDockerfile(tc: JavaToolchain, main: string, port?: number): 
   const mod = tc.module === tc.buildRoot ? '' : tc.buildRoot === '.' ? tc.module : tc.module.slice(tc.buildRoot.length + 1);
   const modDir = mod ? `${mod}/` : '';
   const lines = [
-    '# Written by Verify for this env only (never into the repo). See docs/java.md.',
+    '# Written by Verilizer for this env only (never into the repo). See docs/java.md.',
     `FROM ${img.build} AS build`,
     'WORKDIR /src',
     'COPY . .',
@@ -384,16 +384,16 @@ export function javaDockerfile(tc: JavaToolchain, main: string, port?: number): 
       ` && mkdir -p /out/lib && cp -r ${modDir}target/classes /out/classes && (cp -r ${modDir}target/dependency/. /out/lib/ 2>/dev/null || true)`,
     );
   } else {
-    const task = `${tc.gradleProject && tc.gradleProject !== ':' ? tc.gradleProject : ''}:verifyRuntime`;
+    const task = `${tc.gradleProject && tc.gradleProject !== ':' ? tc.gradleProject : ''}:verilizerRuntime`;
     lines.push(
       'ENV GRADLE_USER_HOME=/cache/gradle GRADLE_OPTS="-Dorg.gradle.daemon=false -Xmx1g"',
-      `COPY <<'EOF' /verify/init.gradle\n${GRADLE_RUNTIME_INIT}EOF`,
+      `COPY <<'EOF' /verilizer/init.gradle\n${GRADLE_RUNTIME_INIT}EOF`,
       `RUN --mount=type=cache,id=${CACHE_IDS.gradle},target=/cache/gradle \\`,
       `    --mount=type=secret,id=${BUILD_SECRETS.gradle} \\`,
       `    P=""; if [ -f /run/secrets/${BUILD_SECRETS.gradle} ]; then P=1; cp /run/secrets/${BUILD_SECRETS.gradle} /cache/gradle/gradle.properties; fi; \\`,
-      `    ${img.command} --no-daemon -q --console=plain --no-scan -Dorg.gradle.jvmargs=-Xmx1g --init-script /verify/init.gradle ${task} -x test; RC=$?; \\`,
+      `    ${img.command} --no-daemon -q --console=plain --no-scan -Dorg.gradle.jvmargs=-Xmx1g --init-script /verilizer/init.gradle ${task} -x test; RC=$?; \\`,
       '    if [ -n "$P" ]; then rm -f /cache/gradle/gradle.properties; fi; [ $RC -eq 0 ] \\',
-      ` && mkdir -p /out && cp -r ${modDir}build/verify-runtime/. /out/ && mkdir -p /out/classes /out/lib`,
+      ` && mkdir -p /out && cp -r ${modDir}build/verilizer-runtime/. /out/ && mkdir -p /out/classes /out/lib`,
     );
   }
   lines.push(

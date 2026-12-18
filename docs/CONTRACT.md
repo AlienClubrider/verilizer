@@ -1,4 +1,4 @@
-# Verify (working title): shared contract
+# Verilizer: shared contract
 
 Three pieces are built in parallel and must fit together. This file is the agreement between them.
 Change it only by asking the assistant (`ask`), never on your own: the other workers build against it.
@@ -9,7 +9,7 @@ Open docs/mockup/index.html (the approved design) first.
 A local tool that runs a repo's services for one branch in containers, with every dependency (databases, queues,
 topics, buckets, cache) provided by floci (https://floci.io, MIT, cloud emulator). One screen sends a request into any
 entry point and shows what happened: logs per service, database rows changing live, queue messages arriving and leaving.
-An MCP lets an AI agent set a repo up and drive the tool. No CLI for people. Runs on a developer's own machine (Docker).
+An MCP lets an AI agent set a repo up and drive the tool. Runs on a developer's own machine (Docker).
 
 ## Layout of this repo (one owner per folder)
 - `server/`  runner + HTTP API + live events. Owner: Runner worker. Node 22 + TypeScript.
@@ -19,23 +19,34 @@ An MCP lets an AI agent set a repo up and drive the tool. No CLI for people. Run
 - `docs/`    this contract, spec, mock-up. Owner: assistant.
 Each folder has its own package.json for now; the integrator joins them at the end.
 
+## Names and the command (renamed from Verify, 12-18)
+- Product Verilizer; command `verilizer`; MCP server name `verilizer`; packages `verilizer`, `verilizer-server`,
+  `verilizer-mcp`, `verilizer-web`; settings `VERILIZER_*`; home `~/.verilizer`; repo files `verilizer.yaml` + `.verilizer/`.
+- Old names still read when the new ones are absent: `verify.yaml` (then scenarios default to `.verify/scenarios` and
+  the tool keeps writing to that file), `.verify/` paths, `~/.verify`, `VERIFY_*`.
+- Install: `curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/install.sh | sh` builds into
+  `~/.local/share/verilizer` and links `verilizer` onto the PATH. No registry, no telemetry, no update checks.
+- `verilizer [start]` server + screen in the foreground; `verilizer mcp` the MCP over stdio (starts the server detached
+  if `/api/health` does not answer, pid in `VERILIZER_HOME/server.pid`, log `server.log`); `verilizer mcp install`
+  (Claude Code user scope, Codex); `stop`, `doctor`, `update` (re-runs install.sh), `uninstall [--purge]`.
+
 ## Files the tool puts in a user's repo (keep it small)
-- `verify.yaml` in the repo root.
-- `.verify/` : only what the YAML points to (Dockerfiles the repo lacked, seed SQL, scenarios). Few files, no clutter.
+- `verilizer.yaml` in the repo root.
+- `.verilizer/` : only what the YAML points to (Dockerfiles the repo lacked, seed SQL, scenarios). Few files, no clutter.
 
 ```yaml
 version: 1
 services:
   orders-api:
     path: services/orders            # folder in the repo
-    build: .verify/orders.Dockerfile # or `dockerfile: services/orders/Dockerfile`, or `image: ...`
+    build: .verilizer/orders.Dockerfile # or `dockerfile: services/orders/Dockerfile`, or `image: ...`
     port: 8080
     health: /health                  # optional
     env: { DB_URL: "${db.orders.url}", QUEUE_URL: "${queue.order-events.url}" }
     needs: [db.orders, queue.order-events]
     watch: [services/orders/**]      # a branch diff touching these paths means this service is deployed
 resources:                           # all provided by floci
-  db.orders:          { type: postgres, seed: .verify/seed/orders.sql }
+  db.orders:          { type: postgres, seed: .verilizer/seed/orders.sql }
   queue.order-events: { type: sqs }
   topic.order-placed: { type: sns, subscribers: [queue.order-events] }
   bucket.uploads:     { type: s3 }
@@ -52,7 +63,7 @@ entrypoints:
     kind: sqs
     queue: queue.order-events
     presets: [{ name: "Order placed", body: { orderId: 1 } }]
-scenarios: .verify/scenarios        # one YAML per saved scenario: steps (send) + expect (db rows, queue messages, log lines, http status)
+scenarios: .verilizer/scenarios        # one YAML per saved scenario: steps (send) + expect (db rows, queue messages, log lines, http status)
 ```
 
 ## Environments
@@ -67,7 +78,7 @@ scenarios: .verify/scenarios        # one YAML per saved scenario: steps (send) 
 - `GET  /api/repos/:repo/config` · `PUT /api/repos/:repo/config {yaml}` · `POST /api/repos/:repo/config/validate {yaml}` -> `{ok, errors[]}`
 - `GET  /api/envs` · `POST /api/envs {repo, branch}` -> env · `GET /api/envs/:env` · `DELETE /api/envs/:env` · `POST /api/envs/:env/reset`
   env = `{id, repo, branch, status: starting|ready|failed|stopped, error?, services:[{name, status, port, reason}], resources:[{name, type, status}]}`
-- `GET  /api/envs/:env/entrypoints` (with presets) · `PUT /api/repos/:repo/entrypoints/:id/presets` (saved back into verify.yaml)
+- `GET  /api/envs/:env/entrypoints` (with presets) · `PUT /api/repos/:repo/entrypoints/:id/presets` (saved back into verilizer.yaml)
 - `POST /api/envs/:env/send {entrypoint, headers?, body?, method?, path?}` -> `{runId, response?: {status, headers, body, ms}}`
 - `GET  /api/envs/:env/runs` · `GET /api/envs/:env/runs/:runId` (everything that happened in that run, for history)
 - `GET  /api/envs/:env/db/:resource/tables` · `GET /api/envs/:env/db/:resource/tables/:table?limit=` -> `{columns, pk, rows}`
@@ -100,7 +111,7 @@ Errors: HTTP 4xx/5xx with `{error: "plain sentence"}`.
     `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (dummy values), so no SDK call can reach real AWS. For Spring Cloud AWS
     (which ignores `AWS_ENDPOINT_URL`) also `SPRING_CLOUD_AWS_ENDPOINT` (the same floci URL) and
     `SPRING_CLOUD_AWS_S3_PATH_STYLE_ACCESS_ENABLED=true`; its region and credentials already come from the `AWS_*` ones.
-    A value set in the service's `env` in verify.yaml wins over any of these.
+    A value set in the service's `env` in verilizer.yaml wins over any of these.
 11. Scenario `expect` keys: `status` (HTTP status), `db` `[{resource, table, where, count}]`, `queue` `[{resource, state, count}]`,
     `logs` `[{service, contains}]`. The runner checks exactly these.
 12. Entry point keys by kind: http `service, method, path`; sqs `queue`; sns `topic`; s3 `bucket` (+ `key`); schedule `service` + `schedule`.
@@ -108,8 +119,8 @@ Errors: HTTP 4xx/5xx with `{error: "plain sentence"}`.
 
 ### Wizualizer runs (added 12-18, phase 2)
 Temporary tests an agent writes for a branch's changes, recorded by Wizualizer (Python/pytest and Java/JUnit). They are
-kept in `VERIFY_HOME/wizualizer/<repo>/` (never in the repo, never in the PR) and copied into a throwaway worktree of the
-branch's last commit only while a run records them; recordings stay in `VERIFY_HOME`.
+kept in `VERILIZER_HOME/wizualizer/<repo>/` (never in the repo, never in the PR) and copied into a throwaway worktree of the
+branch's last commit only while a run records them; recordings stay in `VERILIZER_HOME`.
 14. `GET /api/repos/:repo/wizualizer/tests?branch=` -> `[{path, bytes, updatedAt}]` · `PUT .../wizualizer/tests {branch, path, content}` ->
     `{path, bytes, updatedAt, language, replaced}` (path: a pytest file or a JUnit class under `src/test/java`, not a file the branch has) ·
     `DELETE .../wizualizer/tests?branch=&path=`.
@@ -123,9 +134,9 @@ branch's last commit only while a run records them; recordings stay in `VERIFY_H
 ### Java (added 12-18, see docs/java.md)
 17. A service may be built with `java: {}` or `java: { main?: <class>, jdk?: <N> }` instead of `build`/`dockerfile`/`image` (exactly one
     of the four). The runner reads the JDK and Maven/Gradle from the branch's files, builds the module at `path` in Docker (BuildKit
-    caches `verify-java-m2` / `verify-java-gradle`, `~/.m2/settings.xml` and `~/.gradle/gradle.properties` as build secrets) and
+    caches `verilizer-java-m2` / `verilizer-java-gradle`, `~/.m2/settings.xml` and `~/.gradle/gradle.properties` as build secrets) and
     runs the main class on a JRE. The service's `reason` says which tool and JDK it used.
-18. A Java Wizualizer run gets the JDK and Maven/Gradle from mise (`VERIFY_MISE`), and the run carries
+18. A Java Wizualizer run gets the JDK and Maven/Gradle from mise (`VERILIZER_MISE`), and the run carries
     `toolchains?: [{dir, text}]`, e.g. "Maven 3.9.9 (wrapper) on JDK 17 (pom.xml (maven.compiler.release))". Without mise each test
     is an `error` whose message says what to install.
 19. `analyze_repo` services may carry `build.java` `{buildRoot, wrapper, toolVersion?, main?, mainProblem?, dockerfileNeedsJar?}`;
@@ -142,7 +153,7 @@ keep `analyze_repo`'s output a documented JSON shape in mcp/README.md.
 
 ## Defaults chosen where the spec left them open
 Seed + reset per run: yes. Outside calls: stubs in the YAML. Extra entry points: schedule and s3 kinds exist in the format,
-first version must work for http, sqs, sns. Saved scenarios with expected results: yes. Secrets: never written into verify.yaml;
+first version must work for http, sqs, sns. Saved scenarios with expected results: yes. Secrets: never written into verilizer.yaml;
 `env` may reference `${secret.NAME}` read from the developer's own environment.
 
 ## Competitors (why this shape)

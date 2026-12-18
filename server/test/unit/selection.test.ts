@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { globToRegExp, pickServices, pickResources } from '../../src/domain/selection.js';
-import { parseConfig, type VerifyConfig } from '../../src/domain/config.js';
+import { parseConfig, type VerilizerConfig } from '../../src/domain/config.js';
 
 const cfg = (() => {
   const r = parseConfig(`
@@ -17,7 +17,7 @@ resources:
   topic.news: { type: sns, subscribers: [queue.jobs] }
 `);
   if (!r.ok) throw new Error(r.errors.join(' '));
-  return r.config as VerifyConfig;
+  return r.config as VerilizerConfig;
 })();
 
 test('globs', () => {

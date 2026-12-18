@@ -1,5 +1,5 @@
 // Use cases behind the Wizualizer tab and the MCP's wiz_* tools: temporary tests per repo + branch, kept in
-// Verify's home (never in the repo), and runs that record them with Wizualizer in a throwaway worktree.
+// Verilizer's home (never in the repo), and runs that record them with Wizualizer in a throwaway worktree.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -13,7 +13,7 @@ import {
   type WizRun, type WizTestResult,
 } from '../domain/wizrun.js';
 import { UserError } from './environment.js';
-import type { Repo } from './verify.js';
+import type { Repo } from './verilizer.js';
 
 export interface WizDeps {
   home: string;
@@ -98,7 +98,7 @@ export class Wizualizer {
   private readRun(repoId: string, runId: string): WizRun | null {
     try {
       const r = JSON.parse(fs.readFileSync(path.join(this.runDir(repoId, runId), 'run.json'), 'utf8')) as WizRun;
-      if (r.state === 'running' && !this.active.has(r.id)) return { ...r, state: 'failed', error: 'The Verify server stopped during this run.' };
+      if (r.state === 'running' && !this.active.has(r.id)) return { ...r, state: 'failed', error: 'The Verilizer server stopped during this run.' };
       return r;
     } catch { return null; }
   }
@@ -147,7 +147,7 @@ export class Wizualizer {
   }
 
   async startRun(repoId: string, body: any): Promise<WizRun> {
-    if (this.stopping.signal.aborted) throw new UserError(503, 'Verify is stopping; start the run again once it is back.');
+    if (this.stopping.signal.aborted) throw new UserError(503, 'Verilizer is stopping; start the run again once it is back.');
     const repo = this.d.repo(repoId);
     const branch = await this.checkBranch(repo, body?.branch);
     const only: string[] | null = Array.isArray(body?.tests) && body.tests.length ? body.tests.map(String) : null;
@@ -271,7 +271,7 @@ export class Wizualizer {
   }
 
   private throwIfStopping(): void {
-    if (this.stopping.signal.aborted) throw new Error('The Verify server stopped during this run.');
+    if (this.stopping.signal.aborted) throw new Error('The Verilizer server stopped during this run.');
   }
 
   private save(run: WizRun): void {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import net from 'node:net';
 import type { ChildProcess } from 'node:child_process';
-import { parseConfig, fillPlaceholders, type VerifyConfig, type EntrypointConfig } from '../domain/config.js';
+import { parseConfig, configFileName, fillPlaceholders, type VerilizerConfig, type EntrypointConfig } from '../domain/config.js';
 import { pickServices, pickResources } from '../domain/selection.js';
 import { EventLog, type NewEvent, type Stored } from '../domain/events.js';
 import { parseLogLine } from '../domain/logline.js';
@@ -21,14 +21,14 @@ export type EnvStatus = 'starting' | 'ready' | 'failed' | 'stopped';
 export interface ServiceState { name: string; status: string; port: number | null; reason: string; containerPort?: number }
 export interface ResourceState { name: string; type: string; status: string; producers?: string[]; consumers?: string[]; subscribers?: string[] }
 
-/** Which Verify home started a container, so two Verify servers on one machine never clean up each other's envs. */
+/** Which Verilizer home started a container, so two Verilizer servers on one machine never clean up each other's envs. */
 export function homeTag(home: string): string {
   return crypto.createHash('sha256').update(path.resolve(home)).digest('hex').slice(0, 12);
 }
 
 export interface Runtime {
   docker: Docker;
-  home: string;               // VERIFY_HOME
+  home: string;               // VERILIZER_HOME
   edgeScript: string;         // absolute path of edge.mjs
   flociImage: string;
   edgeImage: string;
@@ -39,8 +39,8 @@ export interface Runtime {
 
 export interface SendInput { entrypoint: string; headers?: Record<string, string>; body?: unknown; method?: string; path?: string; preset?: string }
 
-const RUN_HEADER = 'x-verify-run-id';
-const RUN_ATTR = 'verify-run-id';
+const RUN_HEADER = 'x-verilizer-run-id';
+const RUN_ATTR = 'verilizer-run-id';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
 export const envIdFor = (repoId: string, branch: string) => `${slug(repoId)}--${slug(branch)}`;
@@ -54,7 +54,7 @@ export class Environment {
   resources: ResourceState[] = [];
   readonly events = new EventLog();
   readonly runs = new RunTracker();
-  config: VerifyConfig | null = null;
+  config: VerilizerConfig | null = null;
   configRoot = '';
   worktree: string;
 
@@ -71,8 +71,8 @@ export class Environment {
   private stopping = false;
 
   constructor(readonly id: string, readonly repo: { id: string; path: string }, readonly branch: string, private readonly rt: Runtime) {
-    this.prefix = `verify-${id}`;
-    this.network = `verify-${id}`;
+    this.prefix = `verilizer-${id}`;
+    this.network = `verilizer-${id}`;
     this.ns = flociNamespace(id);
     this.worktree = path.join(rt.home, 'worktrees', id);
   }
@@ -86,7 +86,7 @@ export class Environment {
   }
 
   private labels(extra: Record<string, string> = {}) {
-    return { 'verify.env': this.id, 'verify.home': homeTag(this.rt.home), ...extra };
+    return { 'verilizer.env': this.id, 'verilizer.home': homeTag(this.rt.home), ...extra };
   }
 
   record(e: NewEvent): Stored {
@@ -153,26 +153,27 @@ export class Environment {
   }
 
   loadConfig(): void {
-    const own = path.join(this.worktree, 'verify.yaml');
-    this.configRoot = fs.existsSync(own) ? this.worktree : this.repo.path;
-    const file = path.join(this.configRoot, 'verify.yaml');
-    if (!fs.existsSync(file)) throw new Error(`There is no verify.yaml in ${this.repo.path} or on branch ${this.branch}.`);
-    const parsed = parseConfig(fs.readFileSync(file, 'utf8'));
-    if (!parsed.ok) throw new Error(`verify.yaml has problems: ${parsed.errors.join(' ')}`);
+    const nameIn = (dir: string) => configFileName((n) => fs.existsSync(path.join(dir, n)));
+    this.configRoot = fs.existsSync(path.join(this.worktree, nameIn(this.worktree))) ? this.worktree : this.repo.path;
+    const name = nameIn(this.configRoot);
+    const file = path.join(this.configRoot, name);
+    if (!fs.existsSync(file)) throw new Error(`There is no verilizer.yaml in ${this.repo.path} or on branch ${this.branch}.`);
+    const parsed = parseConfig(fs.readFileSync(file, 'utf8'), name);
+    if (!parsed.ok) throw new Error(`verilizer.yaml has problems: ${parsed.errors.join(' ')}`);
     this.config = parsed.config;
   }
 
-  /** A path from verify.yaml: the branch's copy first, then the folder verify.yaml came from, then the user's tree. */
+  /** A path from verilizer.yaml: the branch's copy first, then the folder verilizer.yaml came from, then the user's tree. */
   resolveFile(rel: string): string {
     for (const root of [this.worktree, this.configRoot, this.repo.path]) {
       const p = path.join(root, rel);
       if (fs.existsSync(p)) return p;
     }
-    throw new Error(`File ${rel} named in verify.yaml was not found.`);
+    throw new Error(`File ${rel} named in verilizer.yaml was not found.`);
   }
 
   private imageTag(service: string) {
-    return `verify/${slug(this.repo.id)}-${slug(service)}:${slug(this.branch)}`;
+    return `verilizer/${slug(this.repo.id)}-${slug(service)}:${slug(this.branch)}`;
   }
 
   private async buildImages(names: string[]): Promise<void> {
@@ -199,7 +200,7 @@ export class Environment {
         dockerfile = s.build ? this.resolveFile(s.build) : this.resolveFile(s.dockerfile!);
       }
       try {
-        await d.build(this.imageTag(name), context, dockerfile, { 'verify.repo': this.repo.id }, undefined, secrets);
+        await d.build(this.imageTag(name), context, dockerfile, { 'verilizer.repo': this.repo.id }, undefined, secrets);
       } catch (e) {
         this.setService(name, 'failed', `image build failed: ${(e as Error).message}`);
         throw new Error(`Service ${name} did not build. ${(e as Error).message}`);
@@ -222,15 +223,15 @@ export class Environment {
     };
     const mounts: string[] = [];
     if (this.rt.shimDir) {
-      mounts.push(`${this.rt.shimDir}:/run/verify`);
-      env.FLOCI_DOCKER_DOCKER_HOST = 'unix:///run/verify/docker.sock';
+      mounts.push(`${this.rt.shimDir}:/run/verilizer`);
+      env.FLOCI_DOCKER_DOCKER_HOST = 'unix:///run/verilizer/docker.sock';
     } else if (postgresCount) {
       mounts.push('/var/run/docker.sock:/var/run/docker.sock');
     }
     const publish = [4566, ...Array.from({ length: postgresCount }, (_, i) => 7001 + i)];
     await d.run({
-      name, image: this.rt.flociImage, network: this.network, aliases: ['floci'], env, mounts, publish, labels: this.labels({ 'verify.role': 'floci' }),
-      // floci only needs to reach the shim's socket, which belongs to the user running Verify
+      name, image: this.rt.flociImage, network: this.network, aliases: ['floci'], env, mounts, publish, labels: this.labels({ 'verilizer.role': 'floci' }),
+      // floci only needs to reach the shim's socket, which belongs to the user running Verilizer
       user: this.rt.shimDir ? `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}` : undefined,
       memory: '768m',
     });
@@ -260,7 +261,7 @@ export class Environment {
       const slot = i++;
       status(n, 'starting');
       const dbName = plain(n).replace(/[^a-zA-Z0-9_]/g, '_');
-      const user = 'verify';
+      const user = 'verilizer';
       const password = crypto.randomBytes(12).toString('hex');
       await floci.createPostgres(plain(n).replace(/[^a-zA-Z0-9-]/g, '-'), dbName, user, password);
       const ready = await floci.waitDb(plain(n).replace(/[^a-zA-Z0-9-]/g, '-'));
@@ -311,13 +312,13 @@ export class Environment {
       topics[topicArn(r.name.slice(6))] = (config.resources[r.name].subscribers ?? []).map((q) => `http://floci:4566/${ACCOUNT}/${q.slice(6)}`);
     }
     await d.run({
-      name, image: this.rt.edgeImage, network: this.network, aliases: ['aws', 'stubs'], labels: this.labels({ 'verify.role': 'edge' }),
-      env: { VERIFY_FLOCI_URL: 'http://floci:4566', VERIFY_STUBS: JSON.stringify(stubs), VERIFY_TOPICS: JSON.stringify(topics), NODE_OPTIONS: '--max-old-space-size=96' },
-      mounts: [`${this.rt.edgeScript}:/verify/edge.mjs:ro`], publish: [4566], cmd: ['node', '/verify/edge.mjs'], memory: '160m',
+      name, image: this.rt.edgeImage, network: this.network, aliases: ['aws', 'stubs'], labels: this.labels({ 'verilizer.role': 'edge' }),
+      env: { VERILIZER_FLOCI_URL: 'http://floci:4566', VERILIZER_STUBS: JSON.stringify(stubs), VERILIZER_TOPICS: JSON.stringify(topics), NODE_OPTIONS: '--max-old-space-size=96' },
+      mounts: [`${this.rt.edgeScript}:/verilizer/edge.mjs:ro`], publish: [4566], cmd: ['node', '/verilizer/edge.mjs'], memory: '160m',
     });
     this.tapUrl = `http://127.0.0.1:${await d.hostPort(name, 4566)}`;
     for (let i = 0; i < 100; i++) {
-      try { if ((await fetch(`${this.tapUrl}/__verify/health`, { signal: AbortSignal.timeout(1000) })).ok) break; } catch { /* starting */ }
+      try { if ((await fetch(`${this.tapUrl}/__verilizer/health`, { signal: AbortSignal.timeout(1000) })).ok) break; } catch { /* starting */ }
       await sleep(100);
     }
     this.followers.push(d.follow(name, (line, stream) => { if (stream === 'stdout') this.onEdgeLine(line); }));
@@ -327,7 +328,7 @@ export class Environment {
     let o: any;
     try { o = JSON.parse(line); } catch { return; }
     const by = o.src ? this.ipToService.get(o.src) : undefined;
-    if (o.verify === 'queue') {
+    if (o.verilizer === 'queue') {
       const resource = this.resourceForQueue(o.queue);
       if (!resource) return;
       const res = this.resources.find((r) => r.name === resource);
@@ -336,10 +337,10 @@ export class Environment {
         if (list && !list.includes(by)) list.push(by);
       }
       this.record({ type: 'queue', resource, messageId: o.messageId, state: o.state, body: o.body, attributes: o.attributes ?? {}, ts: o.ts, runId: o.runId ?? o.attributes?.[RUN_ATTR], ...(by ? { by } : {}) });
-    } else if (o.verify === 'sns') {
+    } else if (o.verilizer === 'sns') {
       const resource = `topic.${o.topic}`;
       this.record({ type: 'queue', resource, messageId: o.messageId, state: 'arrived', body: o.body, attributes: o.attributes ?? {}, ts: o.ts, runId: o.runId, ...(by ? { by } : {}) });
-    } else if (o.verify === 'stub') {
+    } else if (o.verilizer === 'stub') {
       this.record({ type: 'stub', name: o.name, request: o.request, response: o.response, ts: o.ts, runId: o.runId });
     }
   }
@@ -366,7 +367,7 @@ export class Environment {
         return val;
       });
     }
-    if (missing.length) throw new Error(`Service ${name}: no value for ${missing.map((m) => '${' + m + '}').join(', ')}${missing.some((m) => m.startsWith('secret.')) ? ' (secrets come from the environment Verify runs in)' : ''}.`);
+    if (missing.length) throw new Error(`Service ${name}: no value for ${missing.map((m) => '${' + m + '}').join(', ')}${missing.some((m) => m.startsWith('secret.')) ? ' (secrets come from the environment Verilizer runs in)' : ''}.`);
     return env;
   }
 
@@ -403,7 +404,7 @@ export class Environment {
       this.setService(name, 'starting');
       await d.run({
         name: container, image: s.image ?? this.imageTag(name), network: this.network, aliases: [name], env,
-        labels: this.labels({ 'verify.role': 'service', 'verify.service': name }), publish: s.port ? [s.port] : [],
+        labels: this.labels({ 'verilizer.role': 'service', 'verilizer.service': name }), publish: s.port ? [s.port] : [],
       });
       const info = await d.inspectJson<{ NetworkSettings: { Networks: Record<string, { IPAddress: string }> } }>(container);
       const ip = info.NetworkSettings.Networks[this.network]?.IPAddress;
@@ -506,7 +507,7 @@ export class Environment {
         });
         const r = await fetch(`${this.tapUrl}/`, {
           method: 'POST', body: params.toString(),
-          headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `AWS4-HMAC-SHA256 Credential=test/20260101/${REGION}/sns/aws4_request, SignedHeaders=host, Signature=verify` },
+          headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `AWS4-HMAC-SHA256 Credential=test/20260101/${REGION}/sns/aws4_request, SignedHeaders=host, Signature=verilizer` },
         });
         const text = await r.text();
         if (!r.ok) throw new Error(`floci refused the publish: ${text.slice(0, 200)}`);
@@ -612,11 +613,11 @@ export class Environment {
   }
 }
 
-/** Every container Verify started for this env (by label), everything floci started for it (its namespace label)
+/** Every container Verilizer started for this env (by label), everything floci started for it (its namespace label)
  *  and anything else on its network; then floci's data volumes and the network. */
 export async function removeEnvContainers(docker: Docker, envId: string, network: string): Promise<void> {
   const ns = flociNamespace(envId);
-  const mine = await docker.ps([`label=verify.env=${envId}`]).catch(() => []);
+  const mine = await docker.ps([`label=verilizer.env=${envId}`]).catch(() => []);
   const floci = await docker.ps([`label=floci_namespace=${ns}`]).catch(() => []);
   const onNet = await docker.ps([`network=${network}`]).catch(() => []);
   await docker.remove(...new Set([...mine, ...floci, ...onNet]));

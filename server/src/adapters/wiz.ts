@@ -6,7 +6,7 @@ import path from 'node:path';
 
 export interface WizOptions {
   python?: string; base?: string; out?: string; timeoutSec?: number;
-  /** Extra environment for wiz and the build it starts (the JDK and Maven/Gradle Verify provides). */
+  /** Extra environment for wiz and the build it starts (the JDK and Maven/Gradle Verilizer provides). */
   env?: Record<string, string>;
   /** Aborting it stops wiz and everything it started (pytest, gradle). */
   signal?: AbortSignal;
@@ -21,23 +21,23 @@ export interface WizRecorder {
   run(cwd: string, id: string, opts: WizOptions): Promise<WizExit & { html?: string }>;
 }
 
-/** Finds the wiz command: VERIFY_WIZ, else `wiz` on PATH, else ~/.local/bin/wiz (where pipx and uv put it). */
+/** Finds the wiz command: VERILIZER_WIZ, else `wiz` on PATH, else ~/.local/bin/wiz (where pipx and uv put it). */
 export function findWiz(env = process.env): string | null {
-  if (env.VERIFY_WIZ) return env.VERIFY_WIZ;
+  if (env.VERILIZER_WIZ) return env.VERILIZER_WIZ;
   const dirs = [...(env.PATH ?? '').split(path.delimiter), path.join(os.homedir(), '.local', 'bin')];
   for (const d of dirs) if (d && fs.existsSync(path.join(d, 'wiz'))) return path.join(d, 'wiz');
   return null;
 }
 
-export const WIZ_MISSING = 'Wizualizer (wiz) is not installed where the Verify server runs: install it with ' +
-  '`uv tool install git+https://github.com/AlienClubrider/wizualizer` (or pipx), or point VERIFY_WIZ at it.';
+export const WIZ_MISSING = 'Wizualizer (wiz) is not installed where the Verilizer server runs: install it with ' +
+  '`uv tool install git+https://github.com/AlienClubrider/wizualizer` (or pipx), or point VERILIZER_WIZ at it.';
 
 export class WizCli implements WizRecorder {
   constructor(private readonly bin: string | null) {}
 
   private exec(cwd: string, args: string[], timeoutSec: number, signal?: AbortSignal, extraEnv: Record<string, string> = {}): Promise<WizExit> {
     if (!this.bin) return Promise.resolve({ code: 127, output: WIZ_MISSING });
-    if (signal?.aborted) return Promise.resolve({ code: 130, output: 'wiz was not started: Verify is stopping.' });
+    if (signal?.aborted) return Promise.resolve({ code: 130, output: 'wiz was not started: Verilizer is stopping.' });
     // Recordings stay on this machine; wiz has no telemetry, these only keep the build tools quiet.
     const env = { ...process.env, DO_NOT_TRACK: '1', GRADLE_OPTS: process.env.GRADLE_OPTS ?? '-Dorg.gradle.daemon=false', PYTHONDONTWRITEBYTECODE: '1', ...extraEnv };
     return new Promise((resolve) => {
@@ -68,7 +68,7 @@ export class WizCli implements WizRecorder {
         signal?.removeEventListener('abort', onAbort);
         const output = `${stdout}${stderr}`.trim();
         if (spawnError?.code === 'ENOENT') return resolve({ code: 127, output: WIZ_MISSING });
-        if (stopped === 'abort') return resolve({ code: 130, output: `${output}\nwiz stopped: Verify is stopping.`.trim() });
+        if (stopped === 'abort') return resolve({ code: 130, output: `${output}\nwiz stopped: Verilizer is stopping.`.trim() });
         if (stopped === 'timeout') return resolve({ code: 124, output: `${output}\nwiz stopped after ${timeoutSec}s.`.trim() });
         if (spawnError) return resolve({ code: 1, output: output || spawnError.message });
         resolve({ code: code ?? 1, output });

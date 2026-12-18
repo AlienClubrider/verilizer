@@ -3,7 +3,7 @@ import type { LogFormat } from './logline.js';
 
 interface Base { id?: number; ts: number; runId?: string }
 export type QueueState = 'arrived' | 'received' | 'deleted' | 'dead';
-export type VerifyEvent = Base & (
+export type VerilizerEvent = Base & (
   | { type: 'service'; name: string; status: string; detail?: string }
   // beyond the contract: the env as a whole, and a resource warning (screens that don't know them ignore them)
   | { type: 'env'; status: string; detail?: string }
@@ -14,8 +14,8 @@ export type VerifyEvent = Base & (
   | { type: 'stub'; name: string; request: unknown; response: unknown }
   | { type: 'run'; runId: string; state: 'started' | 'finished'; entrypoint: string }
 );
-export type NewEvent = VerifyEvent extends infer E ? (E extends VerifyEvent ? Omit<E, 'id' | 'ts'> & { ts?: number } : never) : never;
-export type Stored = VerifyEvent & { id: number };
+export type NewEvent = VerilizerEvent extends infer E ? (E extends VerilizerEvent ? Omit<E, 'id' | 'ts'> & { ts?: number } : never) : never;
+export type Stored = VerilizerEvent & { id: number };
 
 export class EventLog {
   private items: Stored[] = [];

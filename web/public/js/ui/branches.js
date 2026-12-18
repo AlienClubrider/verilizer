@@ -58,7 +58,7 @@ export class BranchMenu {
             return `<button class="bopt" role="option" data-b="${esc(b.name)}" aria-selected="${b.name === s.branch}"><svg class="i ck"><use href="#i-check"/></svg><span><span class="bn">${esc(b.name)}</span><br><span class="bd">${esc(d)}</span></span><span class="env"><span class="dot ${dot(e)}"></span><span>${esc(word(e))}</span></span></button>`;
           })
           .join("")
-      : `<div class="none">${s.repos.length ? "No branches found in this repo." : "No repos added yet. Ask the Verify MCP to set one up."}</div>`;
+      : `<div class="none">${s.repos.length ? "No branches found in this repo." : "No repos added yet. Ask the Verilizer MCP to set one up."}</div>`;
     $$("#branchList .bopt").forEach((o) => (o.onclick = () => this.h.onBranch(o.dataset.b)));
 
     const env = s.env;

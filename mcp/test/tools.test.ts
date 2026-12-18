@@ -132,14 +132,14 @@ test("run_scenario, env_reset and env_stop call the API and report plainly", asy
 });
 
 test("the built stdio server starts, lists every tool and answers analyze_repo", async () => {
-  const transport = new StdioClientTransport({ command: process.execPath, args: [STDIO_ENTRY], env: { ...process.env, VERIFY_URL: fake.url } as Record<string, string> });
+  const transport = new StdioClientTransport({ command: process.execPath, args: [STDIO_ENTRY], env: { ...process.env, VERILIZER_URL: fake.url } as Record<string, string> });
   const c = new Client({ name: "stdio-test", version: "0" });
   await c.connect(transport);
   assert.equal((await c.listTools()).tools.length, TOOL_NAMES.length);
   const r = (await c.callTool({ name: "analyze_repo", arguments: { repo } })) as { content: Array<{ text: string }> };
   assert.equal(JSON.parse(r.content[0].text).services.length, 2);
   const s = (await c.callTool({ name: "env_status", arguments: {} })) as { content: Array<{ text: string }>; isError?: boolean };
-  assert.ok(!s.isError && "envs" in JSON.parse(s.content[0].text), "VERIFY_URL is honoured");
+  assert.ok(!s.isError && "envs" in JSON.parse(s.content[0].text), "VERILIZER_URL is honoured");
   await c.close();
 });
 
@@ -156,6 +156,6 @@ test("file tools work through MCP too, and a down server gives a plain error", a
   await c2.connect(y);
   const r = (await c2.callTool({ name: "env_status", arguments: {} })) as { content: Array<{ text: string }>; isError?: boolean };
   assert.ok(r.isError);
-  assert.match(r.content[0].text, /The Verify server at http:\/\/127\.0\.0\.1:1 is not reachable/);
+  assert.match(r.content[0].text, /The Verilizer server at http:\/\/127\.0\.0\.1:1 is not reachable/);
   await c2.close();
 });

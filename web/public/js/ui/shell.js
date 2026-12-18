@@ -5,7 +5,7 @@ export function initTheme() {
   const mq = matchMedia("(prefers-color-scheme: dark)");
   let chosen = null;
   try {
-    chosen = localStorage.getItem("verify-theme");
+    chosen = localStorage.getItem("verilizer-theme");
   } catch {}
   const q = new URLSearchParams(location.search).get("theme");
   if (q) chosen = q;
@@ -22,7 +22,7 @@ export function initTheme() {
   $("#themeBtn").onclick = () => {
     chosen = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     try {
-      localStorage.setItem("verify-theme", chosen);
+      localStorage.setItem("verilizer-theme", chosen);
     } catch {}
     apply();
   };

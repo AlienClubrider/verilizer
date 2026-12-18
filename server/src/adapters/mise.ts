@@ -13,17 +13,17 @@ export interface ToolProvider {
   provide(specs: string[], signal?: AbortSignal): Promise<Provided>;
 }
 
-/** Finds mise: VERIFY_MISE, else `mise` on PATH, else where its installer (~/.local/bin) or Homebrew puts it. */
+/** Finds mise: VERILIZER_MISE, else `mise` on PATH, else where its installer (~/.local/bin) or Homebrew puts it. */
 export function findMise(env = process.env): string | null {
-  if (env.VERIFY_MISE) return env.VERIFY_MISE;
+  if (env.VERILIZER_MISE) return env.VERILIZER_MISE;
   const dirs = [...(env.PATH ?? '').split(path.delimiter), path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
   for (const d of dirs) if (d && fs.existsSync(path.join(d, 'mise'))) return path.join(d, 'mise');
   return null;
 }
 
-export const MISE_MISSING = 'Java tests need mise (https://mise.jdx.dev) where the Verify server runs: it provides the JDK and ' +
+export const MISE_MISSING = 'Java tests need mise (https://mise.jdx.dev) where the Verilizer server runs: it provides the JDK and ' +
   'Maven or Gradle each repo asks for. Install it with `curl https://mise.run | sh` (Linux or macOS) or `brew install mise` (macOS), ' +
-  'or point VERIFY_MISE at it. No JDK, Maven or Gradle needs to be installed besides it.';
+  'or point VERILIZER_MISE at it. No JDK, Maven or Gradle needs to be installed besides it.';
 
 /** Settings for every mise call: no download tracking, no prompts, no update check, no repo config. */
 export function miseEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -38,7 +38,7 @@ export function miseEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
 }
 
 export class Mise implements ToolProvider {
-  /** @param cwd a folder with no repo config in it (Verify's home), so a repo's mise.toml is never read or trusted */
+  /** @param cwd a folder with no repo config in it (Verilizer's home), so a repo's mise.toml is never read or trusted */
   constructor(private readonly bin: string | null, private readonly cwd: string) {}
 
   private run(args: string[], timeoutMs: number, signal?: AbortSignal): Promise<{ code: number; out: string }> {

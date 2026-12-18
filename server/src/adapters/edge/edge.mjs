@@ -1,16 +1,16 @@
-// Verify edge: runs inside each environment (node:22-alpine, no dependencies).
+// Verilizer edge: runs inside each environment (node:22-alpine, no dependencies).
 // 1. AWS tap on :4566. Services get AWS_ENDPOINT_URL pointing here; every call is passed to floci unchanged and
 //    SQS sends/receives/deletes and SNS publishes are written to stdout as one JSON line each, so a message
 //    consumed within milliseconds is still seen.
-// 2. Stubs: one port per stub from VERIFY_STUBS, answering outside calls with the routes from verify.yaml.
+// 2. Stubs: one port per stub from VERILIZER_STUBS, answering outside calls with the routes from verilizer.yaml.
 import http from 'node:http';
 
-const FLOCI = new URL(process.env.VERIFY_FLOCI_URL || 'http://floci:4566');
-const STUBS = JSON.parse(process.env.VERIFY_STUBS || '[]');
-const TOPICS = JSON.parse(process.env.VERIFY_TOPICS || '{}'); // topicArn -> [queueUrl]
-const RUN_ATTR = 'verify-run-id';
+const FLOCI = new URL(process.env.VERILIZER_FLOCI_URL || 'http://floci:4566');
+const STUBS = JSON.parse(process.env.VERILIZER_STUBS || '[]');
+const TOPICS = JSON.parse(process.env.VERILIZER_TOPICS || '{}'); // topicArn -> [queueUrl]
+const RUN_ATTR = 'verilizer-run-id';
 
-const emit = (o) => process.stdout.write(JSON.stringify({ verify: o.kind, ts: Date.now(), ...o }) + '\n');
+const emit = (o) => process.stdout.write(JSON.stringify({ verilizer: o.kind, ts: Date.now(), ...o }) + '\n');
 const asBody = (s) => { if (typeof s !== 'string') return s; try { return JSON.parse(s); } catch { return s; } };
 const known = new Map(); // messageId -> runId (messages seen arriving)
 const receipts = new Map(); // receipt handle -> messageId
@@ -102,7 +102,7 @@ async function peekSubscribers(topicArn, attributes) {
   for (const url of TOPICS[topicArn] || []) {
     try {
       const res = await fetch(`${FLOCI.origin}/_aws/sqs/messages?QueueUrl=${encodeURIComponent(url)}&ShowInvisible=true`, {
-        headers: { accept: 'application/json', authorization: 'AWS4-HMAC-SHA256 Credential=test/20260101/us-east-1/sqs/aws4_request, SignedHeaders=host, Signature=verify' },
+        headers: { accept: 'application/json', authorization: 'AWS4-HMAC-SHA256 Credential=test/20260101/us-east-1/sqs/aws4_request, SignedHeaders=host, Signature=verilizer' },
       });
       if (!res.ok) continue;
       const text = await res.text();
@@ -174,7 +174,7 @@ function observe(req, reqBody, res) {
 }
 
 http.createServer(async (req, res) => {
-  if (req.url === '/__verify/health') { res.writeHead(200).end('ok'); return; }
+  if (req.url === '/__verilizer/health') { res.writeHead(200).end('ok'); return; }
   const body = await readBody(req);
   try { beforeSend(req, body); } catch { /* not a send we can read */ }
   try {
@@ -186,9 +186,9 @@ http.createServer(async (req, res) => {
     res.end(up.body);
     try { observe(req, body, up); } catch (e) { process.stderr.write(`tap could not read ${req.headers['x-amz-target'] || req.url}: ${e.message}\n`); }
   } catch (e) {
-    res.writeHead(502, { 'content-type': 'application/json' }).end(JSON.stringify({ message: `Verify could not reach floci: ${e.message}` }));
+    res.writeHead(502, { 'content-type': 'application/json' }).end(JSON.stringify({ message: `Verilizer could not reach floci: ${e.message}` }));
   }
-}).listen(4566, () => process.stderr.write('verify edge: aws tap on 4566\n'));
+}).listen(4566, () => process.stderr.write('verilizer edge: aws tap on 4566\n'));
 
 // ---- stubs ----
 function routeFor(stub, method, path) {
@@ -207,15 +207,15 @@ for (const stub of STUBS) {
     const path = (req.url || '/').split('?')[0];
     const route = routeFor(stub, req.method, path);
     const status = route ? route.status ?? 200 : 404;
-    const out = route ? route.body ?? '' : { error: `Verify stub ${stub.name} has no route for ${req.method} ${path}` };
+    const out = route ? route.body ?? '' : { error: `Verilizer stub ${stub.name} has no route for ${req.method} ${path}` };
     if (route?.delayMs) await new Promise((r) => setTimeout(r, route.delayMs));
     const text = typeof out === 'string' ? out : JSON.stringify(out);
     res.writeHead(status, { 'content-type': typeof out === 'string' ? 'text/plain' : 'application/json', ...(route?.headers || {}) });
     res.end(text);
     emit({
-      kind: 'stub', name: stub.name, src: clientIp(req), runId: req.headers['x-verify-run-id'] || undefined,
+      kind: 'stub', name: stub.name, src: clientIp(req), runId: req.headers['x-verilizer-run-id'] || undefined,
       request: { method: req.method, path: req.url, headers: req.headers, body: asBody(raw) },
       response: { status, body: out, ms: Date.now() - started, matched: route ? route.match : null },
     });
-  }).listen(stub.port, () => process.stderr.write(`verify edge: stub ${stub.name} on ${stub.port}\n`));
+  }).listen(stub.port, () => process.stderr.write(`verilizer edge: stub ${stub.name} on ${stub.port}\n`));
 }

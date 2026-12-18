@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 
-// Checks verify.yaml against the format in docs/CONTRACT.md. Errors are plain sentences an agent can act on.
+// Checks verilizer.yaml against the format in docs/CONTRACT.md. Errors are plain sentences an agent can act on.
 
 /** What the runner can provide today (docs/CONTRACT.md). Analysis may still report mysql, redis or kafka uses. */
 export const RESOURCE_TYPES = ["postgres", "sqs", "sns", "s3"] as const;
@@ -35,7 +35,7 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 export function validateConfigText(text: string, repoRoot?: string, exists?: FileExists): ValidationResult {
   const doc = parseDocument(text);
   if (doc.errors.length) {
-    return { ok: false, errors: doc.errors.map((e) => `verify.yaml is not valid YAML: ${e.message.split("\n")[0]}`), warnings: [] };
+    return { ok: false, errors: doc.errors.map((e) => `verilizer.yaml is not valid YAML: ${e.message.split("\n")[0]}`), warnings: [] };
   }
   return validateConfig(doc.toJS(), repoRoot, exists);
 }
@@ -44,7 +44,7 @@ export function validateConfig(cfg: unknown, repoRoot?: string, exists?: FileExi
   const errors: string[] = [];
   const warnings: string[] = [];
   const fileExists: FileExists | undefined = exists ?? (repoRoot ? (p) => existsSync(join(repoRoot, p)) : undefined);
-  if (!isObj(cfg)) return { ok: false, errors: ["verify.yaml must be a mapping with version, services and resources."], warnings };
+  if (!isObj(cfg)) return { ok: false, errors: ["verilizer.yaml must be a mapping with version, services and resources."], warnings };
 
   for (const k of Object.keys(cfg)) if (!TOP_KEYS.includes(k)) errors.push(`Unknown top-level key "${k}". Allowed: ${TOP_KEYS.join(", ")}.`);
   if (cfg.version !== 1) errors.push(`"version" must be 1 (found ${JSON.stringify(cfg.version)}).`);
@@ -88,7 +88,7 @@ export function validateConfig(cfg: unknown, repoRoot?: string, exists?: FileExi
     if (typeof s.path !== "string") errors.push(`${where} needs "path", the folder of the service in the repo.`);
     else if (fileExists && !fileExists(s.path)) errors.push(`${where}: path "${s.path}" does not exist in the repo.`);
     const how = ["build", "dockerfile", "image", "java"].filter((k) => s[k] !== undefined);
-    if (how.length !== 1) errors.push(`${where} needs exactly one of build (a .verify/ Dockerfile), dockerfile (the repo's own), image, or java (Verify builds a Java module itself); found ${how.length ? how.join(" and ") : "none"}.`);
+    if (how.length !== 1) errors.push(`${where} needs exactly one of build (a .verilizer/ Dockerfile), dockerfile (the repo's own), image, or java (Verilizer builds a Java module itself); found ${how.length ? how.join(" and ") : "none"}.`);
     if (s.java !== undefined && s.java !== true) {
       if (!isObj(s.java)) errors.push(`${where}: "java" must be a mapping: {} for what the repo says, or { main: com.example.App, jdk: 21 }.`);
       else {
@@ -98,7 +98,7 @@ export function validateConfig(cfg: unknown, repoRoot?: string, exists?: FileExi
       }
     }
     if (typeof s.build === "string") {
-      if (!s.build.startsWith(".verify/")) errors.push(`${where}: "build" points at Dockerfiles the tool wrote, so it must be under .verify/. Use "dockerfile" for the repo's own.`);
+      if (!s.build.startsWith(".verilizer/") && !s.build.startsWith(".verify/")) errors.push(`${where}: "build" points at Dockerfiles the tool wrote, so it must be under .verilizer/. Use "dockerfile" for the repo's own.`);
       checkRepoPath(s.build, `${where} build`, errors, fileExists);
     } else if (s.build !== undefined) errors.push(`${where}: "build" must be a path.`);
     if (typeof s.dockerfile === "string") checkRepoPath(s.dockerfile, `${where} dockerfile`, errors, fileExists);
@@ -188,8 +188,8 @@ export function validateConfig(cfg: unknown, repoRoot?: string, exists?: FileExi
     }
   }
 
-  if (cfg.scenarios !== undefined && (typeof cfg.scenarios !== "string" || !cfg.scenarios.startsWith(".verify/"))) {
-    errors.push(`"scenarios" must be a folder under .verify/, for example .verify/scenarios.`);
+  if (cfg.scenarios !== undefined && (typeof cfg.scenarios !== "string" || !(cfg.scenarios.startsWith(".verilizer/") || cfg.scenarios.startsWith(".verify/")))) {
+    errors.push(`"scenarios" must be a folder under .verilizer/, for example .verilizer/scenarios.`);
   }
   return { ok: errors.length === 0, errors, warnings };
 }
@@ -208,7 +208,7 @@ function checkRefs(val: string, where: string, resources: Obj, stubs: Obj, error
     const parts = ref.split(".");
     const fields = PLACEHOLDER_FIELDS[parts[0]];
     if (!fields || parts.length < 3) {
-      errors.push(`${where}: "\${${ref}}" is not a value Verify fills. Use db.X.url|jdbcUrl|host|port|name|user|password, queue.X.url|name|arn, topic.X.arn|name, bucket.X.name, stub.X.url or secret.NAME.`);
+      errors.push(`${where}: "\${${ref}}" is not a value Verilizer fills. Use db.X.url|jdbcUrl|host|port|name|user|password, queue.X.url|name|arn, topic.X.arn|name, bucket.X.name, stub.X.url or secret.NAME.`);
       continue;
     }
     const field = parts[parts.length - 1];
@@ -235,7 +235,7 @@ export function validateScenario(sc: unknown, cfg: Obj): string[] {
     if (!isObj(st)) { errors.push(`${where} must be a mapping.`); return; }
     for (const k of Object.keys(st)) if (!["entrypoint", "preset", "body", "expect"].includes(k)) errors.push(`${where} has unknown key "${k}".`);
     const ep = eps.find((e) => e.id === st.entrypoint);
-    if (!ep) { errors.push(`${where}: entry point "${st.entrypoint}" is not in verify.yaml.`); return; }
+    if (!ep) { errors.push(`${where}: entry point "${st.entrypoint}" is not in verilizer.yaml.`); return; }
     if (st.preset !== undefined && !(Array.isArray(ep.presets) && (ep.presets as Obj[]).some((p) => p.name === st.preset))) errors.push(`${where}: entry point "${st.entrypoint}" has no preset "${st.preset}".`);
     if (st.expect !== undefined) {
       if (!isObj(st.expect)) errors.push(`${where}: "expect" must be a mapping.`);

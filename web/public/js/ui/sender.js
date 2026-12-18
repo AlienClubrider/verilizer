@@ -204,7 +204,7 @@ export class Sender {
       ep.presets = presets;
       this.validate();
       $("#edSrcRow .saved")?.remove();
-      $("#edSrcRow").insertAdjacentHTML("beforeend", `<span class="saved">Saved to verify.yaml</span>`);
+      $("#edSrcRow").insertAdjacentHTML("beforeend", `<span class="saved">Saved to verilizer.yaml</span>`);
       setTimeout(() => $("#edSrcRow .saved")?.remove(), 2500);
     } catch (e) {
       $("#edErr").textContent = `Couldn't save the preset. ${e.message}`;

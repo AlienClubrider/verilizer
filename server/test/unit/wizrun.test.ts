@@ -5,7 +5,7 @@ import { branchKey, isTestPath, notRunLines, projectDirFor, readTrace, summarize
 test('temporary test paths: pytest files and JUnit classes only, plain repo-relative', () => {
   assert.equal(testPathProblem('inventory/tests/test_reserve.py'), null);
   assert.equal(testPathProblem('tests/reserve_test.py'), null);
-  assert.equal(testPathProblem('orders/src/test/java/com/example/orders/OrderVerifyTest.java'), null);
+  assert.equal(testPathProblem('orders/src/test/java/com/example/orders/OrderVerilizerTest.java'), null);
   assert.equal(testPathProblem('src/test/java/ShopIT.java'), null);
   assert.match(testPathProblem('inventory/stock.py')!, /not a test file/);
   assert.match(testPathProblem('src/main/java/FooTest.java')!, /not a test file/);

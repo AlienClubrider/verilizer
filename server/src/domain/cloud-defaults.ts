@@ -1,6 +1,6 @@
 /**
  * Env every service container gets without being asked, so no AWS SDK call can reach real AWS.
- * A service's own env in verify.yaml is applied on top and wins.
+ * A service's own env in verilizer.yaml is applied on top and wins.
  *
  * Spring Cloud AWS 3.x ignores AWS_ENDPOINT_URL (its SDK predates it), so it gets the same URL as
  * SPRING_CLOUD_AWS_ENDPOINT. Its region and credentials already come from AWS_REGION and AWS_ACCESS_KEY_ID /

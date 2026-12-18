@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Docker } from './adapters/docker.js';
 import { AppArmorShim } from './adapters/apparmor-shim.js';
 import { createApi } from './adapters/http/api.js';
-import { Verify } from './app/verify.js';
+import { Verilizer } from './app/verilizer.js';
 import { Wizualizer } from './app/wizualizer.js';
 import { WizCli, findWiz } from './adapters/wiz.js';
 import { Mise, findMise } from './adapters/mise.js';
@@ -27,18 +27,35 @@ export interface Settings {
   mise: string | null;
 }
 
-export function settingsFromEnv(env = process.env): Settings {
-  const shim = env.VERIFY_APPARMOR_SHIM === '1';
+/** VERIFY_* settings from before the rename to Verilizer still count when the VERILIZER_* one is not set. */
+export function withOldNames(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const [k, v] of Object.entries(env)) {
+    if (k.startsWith('VERIFY_') && out['VERILIZER_' + k.slice(7)] === undefined) out['VERILIZER_' + k.slice(7)] = v;
+  }
+  return out;
+}
+
+/** ~/.verilizer, or ~/.verify when only that one exists (state from before the rename). */
+function defaultHome(): string {
+  const home = path.join(os.homedir(), '.verilizer');
+  const old = path.join(os.homedir(), '.verify');
+  return !fs.existsSync(home) && fs.existsSync(old) ? old : home;
+}
+
+export function settingsFromEnv(given = process.env): Settings {
+  const env = withOldNames(given);
+  const shim = env.VERILIZER_APPARMOR_SHIM === '1';
   return {
-    port: Number(env.VERIFY_PORT ?? 8895),
-    host: env.VERIFY_HOST ?? '127.0.0.1',
-    home: path.resolve(env.VERIFY_HOME ?? path.join(os.homedir(), '.verify')),
+    port: Number(env.VERILIZER_PORT ?? 8895),
+    host: env.VERILIZER_HOST ?? '127.0.0.1',
+    home: path.resolve(env.VERILIZER_HOME ?? defaultHome()),
     apparmorShim: shim,
     // a separate BuildKit container builds images where the daemon's own BuildKit cannot run steps (same hosts as the shim)
-    builder: env.VERIFY_BUILDER || (shim ? 'verify-builder' : undefined),
-    flociImage: env.VERIFY_FLOCI_IMAGE ?? 'floci/floci:2.7.0',
-    edgeImage: env.VERIFY_EDGE_IMAGE ?? 'node:22-alpine',
-    webDir: findWeb(env.VERIFY_WEB_DIR),
+    builder: env.VERILIZER_BUILDER || (shim ? 'verilizer-builder' : undefined),
+    flociImage: env.VERILIZER_FLOCI_IMAGE ?? 'floci/floci:2.7.0',
+    edgeImage: env.VERILIZER_EDGE_IMAGE ?? 'node:22-alpine',
+    webDir: findWeb(env.VERILIZER_WEB_DIR),
     wiz: findWiz(env),
     mise: findMise(env),
   };
@@ -55,29 +72,29 @@ export async function startServer(s: Settings) {
   const docker = new Docker({ unconfined: s.apparmorShim, builder: s.builder });
   const shimDir = s.apparmorShim ? path.join(s.home, 'shim') : null;
   const shim = shimDir ? new AppArmorShim(path.join(shimDir, 'docker.sock')) : null;
-  const verify = new Verify({
+  const verilizer = new Verilizer({
     docker, home: s.home, edgeScript: path.join(serverRoot, 'src', 'adapters', 'edge', 'edge.mjs'),
     flociImage: s.flociImage, edgeImage: s.edgeImage, shimDir,
     startShim: async () => { await shim?.start(); },
     secrets: (name) => process.env[name],
   }, async () => { await shim?.stop(); });
-  const orphans = await verify.cleanupOrphans();
-  const wiz = new Wizualizer({ home: s.home, recorder: new WizCli(s.wiz), tools: new Mise(s.mise, s.home), repo: (id) => verify.repo(id) });
-  const server = createApi(verify, s.webDir, wiz);
+  const orphans = await verilizer.cleanupOrphans();
+  const wiz = new Wizualizer({ home: s.home, recorder: new WizCli(s.wiz), tools: new Mise(s.mise, s.home), repo: (id) => verilizer.repo(id) });
+  const server = createApi(verilizer, s.webDir, wiz);
   await new Promise<void>((resolve) => server.listen(s.port, s.host, () => resolve()));
   const stop = async () => {
     server.closeAllConnections();
     server.close();
-    await Promise.all([wiz.stop(), verify.stopAll()]);
+    await Promise.all([wiz.stop(), verilizer.stopAll()]);
     await shim?.stop();
   };
-  return { server, verify, wiz, stop, orphans };
+  return { server, verilizer, wiz, stop, orphans };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const s = settingsFromEnv();
   const { stop, orphans } = await startServer(s);
-  console.log(`Verify on http://${s.host}:${s.port}${s.webDir ? ` (screen from ${s.webDir})` : ' (no web/ build found)'}${s.apparmorShim ? ' [homelab AppArmor shim on]' : ''}`);
+  console.log(`Verilizer on http://${s.host}:${s.port}${s.webDir ? ` (screen from ${s.webDir})` : ' (no web/ build found)'}${s.apparmorShim ? ' [homelab AppArmor shim on]' : ''}`);
   if (orphans.length) console.log(`Removed leftovers of earlier environments: ${orphans.join(', ')}`);
   let stopping = false;
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {

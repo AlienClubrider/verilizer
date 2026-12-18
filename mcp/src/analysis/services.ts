@@ -162,7 +162,7 @@ function buildInfo(lang: Language, framework: string | undefined, dir: string, m
   if (!build.startCommand) unknowns.push({ service: name, what: "start command", why: "No Dockerfile CMD, Procfile, start script or known framework entry file was found." });
   if (!build.port && framework) unknowns.push({ service: name, what: "port", why: "No listen port was found in code, config or Dockerfile." });
   if (!framework) unknowns.push({ service: name, what: "framework", why: `No known ${lang} web framework in ${manifest}; it may be a worker or a library rather than an HTTP service.` });
-  if (build.java?.dockerfileNeedsJar) unknowns.push({ service: name, what: "Dockerfile needs a prebuilt jar", why: `${build.dockerfile} copies a jar from target/ or build/libs/ that a clean checkout does not have; use java: {} in verify.yaml so Verify builds it.`, file: build.dockerfile });
+  if (build.java?.dockerfileNeedsJar) unknowns.push({ service: name, what: "Dockerfile needs a prebuilt jar", why: `${build.dockerfile} copies a jar from target/ or build/libs/ that a clean checkout does not have; use java: {} in verilizer.yaml so Verilizer builds it.`, file: build.dockerfile });
   if (build.java?.mainProblem) unknowns.push({ service: name, what: "main class", why: build.java.mainProblem });
   return build;
 }

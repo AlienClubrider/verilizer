@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Verify · mock-up</title>
+<title>Verilizer · mock-up</title>
 <style>
 @font-face{font-family:"GeistLocal";src:url(data:font/woff2;base64,__GEIST__) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"GeistMonoLocal";src:url(data:font/woff2;base64,__GEISTMONO__) format("woff2");font-weight:100 900;font-display:swap}
@@ -344,7 +344,7 @@ td .was{color:var(--text-3);text-decoration:line-through;margin-right:6px;font-w
 </svg>
 
 <header class="top">
-  <div class="word">verify <small>working title</small></div>
+  <div class="word">verilizer <small>working title</small></div>
   <nav class="nav" aria-label="Pages">
     <button data-page="run" aria-current="page"><svg class="i"><use href="#i-activity"/></svg>Run</button>
     <button data-page="wiz"><svg class="i"><use href="#i-flow"/></svg>Wizualizer</button>
@@ -432,7 +432,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* ---------- theme ---------- */
 const mq=matchMedia("(prefers-color-scheme: dark)");
 let theme=null;
-try{theme=localStorage.getItem("verify-theme")}catch(e){}
+try{theme=localStorage.getItem("verilizer-theme")}catch(e){}
 function applyTheme(){
   const t=theme||(mq.matches?"dark":"light");
   document.documentElement.dataset.theme=t;
@@ -443,7 +443,7 @@ const qs=new URLSearchParams(location.search);
 if(qs.get("theme"))theme=qs.get("theme");
 applyTheme();
 mq.addEventListener&&mq.addEventListener("change",()=>{if(!theme)applyTheme()});
-$("#themeBtn").onclick=()=>{theme=document.documentElement.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("verify-theme",theme)}catch(e){}applyTheme()};
+$("#themeBtn").onclick=()=>{theme=document.documentElement.dataset.theme==="dark"?"light":"dark";try{localStorage.setItem("verilizer-theme",theme)}catch(e){}applyTheme()};
 
 /* ---------- pages ---------- */
 function goPage(p){
@@ -536,7 +536,7 @@ seedHist();
 
 const logs={api:[],worker:[]};
 function seedLogs(){
-  logs.api=[{t:ago(62e3),raw:"INFO  Listening on :3000 (env: verify, branch feat/order-refunds)"},{t:ago(61e3),raw:'{"level":"info","msg":"connected to postgres","pool":10,"db":"orders"}'}];
+  logs.api=[{t:ago(62e3),raw:"INFO  Listening on :3000 (env: verilizer, branch feat/order-refunds)"},{t:ago(61e3),raw:'{"level":"info","msg":"connected to postgres","pool":10,"db":"orders"}'}];
   logs.worker=[{t:ago(60e3),raw:'level=info msg="polling queue" queue=orders-queue wait_s=20'}];
 }
 seedLogs();
@@ -819,7 +819,7 @@ const SCRIPTS={
     step("worker","refund-worker","server");
     const t1=now();await qLeave(tok);
     addLog("worker",`level=info msg="message received" type=${body.type} receive_count=1 waited_ms=731`);
-    qHist.unshift({t:t1,type:body.type||"message",id:"e2c4…77a9",wait:"731 ms",status:"delivered",body,attrs:{MessageId:"e2c4f019-3b6a-4d8e-a2f5-1c9d0b8e77a9",ApproximateReceiveCount:1,SentBy:"verify (you)",ReceivedBy:"refund-worker"}});renderQ(true);
+    qHist.unshift({t:t1,type:body.type||"message",id:"e2c4…77a9",wait:"731 ms",status:"delivered",body,attrs:{MessageId:"e2c4f019-3b6a-4d8e-a2f5-1c9d0b8e77a9",ApproximateReceiveCount:1,SentBy:"verilizer (you)",ReceivedBy:"refund-worker"}});renderQ(true);
     await sleep(280);
     addLog("worker",`level=info msg="payments stub: refund created" provider=stripe-stub provider_ref=re_2HcW1 amount_cents=${body.amount_cents}`);await sleep(210);
     step("db","postgres · refunds","db");
@@ -829,7 +829,7 @@ const SCRIPTS={
   async sns(body){
     step("topic","order-events","radio");stats.msgs++;
     showResp("Published","",{MessageId:"7b11…0d3e"});
-    tHist.unshift({t:now(),type:body.event||"event",id:"7b11…0d3e",subs:2,body,attrs:{MessageId:"7b11a6c2-94e0-4f17-b8d3-2c5e6a9f0d3e",PublishedBy:"verify (you)",Subscribers:"notify (http), analytics (sqs)",Delivered:"2 of 2"}});
+    tHist.unshift({t:now(),type:body.event||"event",id:"7b11…0d3e",subs:2,body,attrs:{MessageId:"7b11a6c2-94e0-4f17-b8d3-2c5e6a9f0d3e",PublishedBy:"verilizer (you)",Subscribers:"notify (http), analytics (sqs)",Delivered:"2 of 2"}});
     await tFan(esc(body.event||"event"));renderT(true);
   }
 };
@@ -867,7 +867,7 @@ function setBranchLabel(){
 async function pickBranch(n){
   togglePop(false);if(n===branch)return;
   branch=n;tables=seedTables();curTable=BR[n].svcs.includes("db")?"orders":curTable;changes={};
-  seedLogs();logs.api[0].raw=`INFO  Listening on :3000 (env: verify, branch ${n})`;
+  seedLogs();logs.api[0].raw=`INFO  Listening on :3000 (env: verilizer, branch ${n})`;
   seedHist();$("#steps").innerHTML=`<span class="empty">The route your request takes through the services shows up here.</span>`;$("#resp").classList.remove("show");
   const b=BR[n];
   if(b.state!=="up"){
@@ -891,7 +891,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")togglePop(false)});
 renderBranches();renderPresets();loadEditor();renderGrid();
 if(qs.get("page"))goPage(qs.get("page"));
 if(qs.get("tab"))setPhoneTab(qs.get("tab"));
-window.__verify={send,setPhoneTab,pickBranch,togglePop};
+window.__verilizer={send,setPhoneTab,pickBranch,togglePop};
 })();
 </script>
 </body>

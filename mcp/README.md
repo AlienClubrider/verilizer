@@ -1,27 +1,27 @@
-# Verify MCP
+# Verilizer MCP
 
-Stdio MCP server: an agent sets a repo up for Verify, drives its envs, and tests a branch's changes with Wizualizer.
+Stdio MCP server: an agent sets a repo up for Verilizer, drives its envs, and tests a branch's changes with Wizualizer.
 
 ## Install
 
 ```sh
 cd mcp && npm install && npm run build   # tests: npm test
-claude mcp add verify -e VERIFY_URL=http://127.0.0.1:8895 -- node /abs/path/mcp/dist/src/index.js
-codex mcp add verify --env VERIFY_URL=http://127.0.0.1:8895 -- node /abs/path/mcp/dist/src/index.js
+claude mcp add verilizer -e VERILIZER_URL=http://127.0.0.1:8895 -- node /abs/path/mcp/dist/src/index.js
+codex mcp add verilizer --env VERILIZER_URL=http://127.0.0.1:8895 -- node /abs/path/mcp/dist/src/index.js
 ```
 
-`VERIFY_URL` defaults to `http://127.0.0.1:8895`. The analyze, config, preset, scenario-saving and `changed_*` tools need no server.
+`VERILIZER_URL` defaults to `http://127.0.0.1:8895`. The analyze, config, preset, scenario-saving and `changed_*` tools need no server.
 
 ## Set up a new repo (agent steps)
 
 1. `analyze_repo {repo}`: read `services`, `resources`, `entrypoints`, `outboundCalls`, `unknowns`. Open the cited file:line for anything unsure.
-2. `write_config {repo, config, files}`: one service per analysed service. Use `dockerfile:` when the repo has one; otherwise write `.verify/<svc>.Dockerfile` from `build`. Java services: `java: {}` (Verify builds them with the repo's Maven/Gradle on the right JDK, see docs/java.md), always when there is no Dockerfile, a multi-module build, or `build.java.dockerfileNeedsJar`; add `main:` when `build.java.mainProblem` is set. Wire env to `${db.x.url}`, `${queue.x.url}`, `${secret.NAME}`. Don't set the AWS or Spring Cloud AWS endpoint, region or keys: every service already gets them pointed at floci (docs/CONTRACT.md item 10). Make a stub for each outbound call without `toService`. Add presets.
+2. `write_config {repo, config, files}`: one service per analysed service. Use `dockerfile:` when the repo has one; otherwise write `.verilizer/<svc>.Dockerfile` from `build`. Java services: `java: {}` (Verilizer builds them with the repo's Maven/Gradle on the right JDK, see docs/java.md), always when there is no Dockerfile, a multi-module build, or `build.java.dockerfileNeedsJar`; add `main:` when `build.java.mainProblem` is set. Wire env to `${db.x.url}`, `${queue.x.url}`, `${secret.NAME}`. Don't set the AWS or Spring Cloud AWS endpoint, region or keys: every service already gets them pointed at floci (docs/CONTRACT.md item 10). Make a stub for each outbound call without `toService`. Add presets.
 3. `validate_config {repo}`: fix every error.
 4. `env_start {repo, branch}`, then `env_status` / `read_logs` if a service fails.
 5. `send {entrypoint, preset}`; check with `db_rows`, `queue_history`, `read_logs`.
 6. `save_scenario {repo, name, steps}`, then `run_scenario`.
 
-Only `verify.yaml` and the `.verify/` files it points to are written; literal secrets are refused.
+Only `verilizer.yaml` and the `.verilizer/` files it points to are written; literal secrets are refused.
 
 ## `analyze_repo` JSON (schemaVersion 1)
 
@@ -54,9 +54,9 @@ Reads Spring Boot, Express/Fastify/Koa, FastAPI/Flask, Dockerfile, compose, Proc
 
 1. `changed_entrypoints {repo, branch?, base?}`: the entry points that reach the branch's changed code, each with the call chain `via`.
 2. Read the cited files, write a temporary test per entry point (in through the route or listener, down the chain), stubbing databases, queues and outside calls.
-3. `wiz_add_test {repo, path, content}` per file. The Verify server keeps it outside the repo; nothing is committed or added to the PR.
+3. `wiz_add_test {repo, path, content}` per file. The Verilizer server keeps it outside the repo; nothing is committed or added to the PR.
 4. `wiz_run {repo}`: records every temporary test on the branch's last commit; returns pass/fail and `changedLinesNoTestRan`. Fix or add tests, run again.
-5. `wiz_result {repo}` reads the newest run again. Runs show on Verify's Wizualizer tab with Wizualizer's own page per test.
+5. `wiz_result {repo}` reads the newest run again. Runs show on Verilizer's Wizualizer tab with Wizualizer's own page per test.
 
 `branch` defaults to the branch checked out in `repo`; `base` to the default branch. Wizualizer records Python (pytest) and Java (JUnit) tests;
 for Python the repo's own `.venv` is used. The server needs `wiz` installed (see `server/README.md`).

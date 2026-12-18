@@ -3,7 +3,7 @@
 export const ACCOUNT = '000000000000';
 export const REGION = 'us-east-1';
 
-const auth = (service: string) => `AWS4-HMAC-SHA256 Credential=test/20260101/${REGION}/${service}/aws4_request, SignedHeaders=host, Signature=verify`;
+const auth = (service: string) => `AWS4-HMAC-SHA256 Credential=test/20260101/${REGION}/${service}/aws4_request, SignedHeaders=host, Signature=verilizer`;
 
 export function xmlText(xml: string, tag: string): string | undefined {
   const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);

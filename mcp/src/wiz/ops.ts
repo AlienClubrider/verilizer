@@ -1,6 +1,6 @@
-// wiz_* tools: temporary tests and Wizualizer runs, over the Verify server's API (the server keeps them, never the repo).
+// wiz_* tools: temporary tests and Wizualizer runs, over the Verilizer server's API (the server keeps them, never the repo).
 import { existsSync } from "node:fs";
-import type { VerifyApi } from "../api/client.js";
+import type { VerilizerApi } from "../api/client.js";
 import { currentBranch, repoRootOf } from "../changes/changes.js";
 import { findRepo } from "../env/ops.js";
 import type { Repo } from "../env/types.js";
@@ -19,32 +19,32 @@ export interface WizRun {
 
 export interface RepoBranch { repo: string; branch?: string }
 
-async function target(api: VerifyApi, a: RepoBranch): Promise<{ repo: Repo; branch: string }> {
+async function target(api: VerilizerApi, a: RepoBranch): Promise<{ repo: Repo; branch: string }> {
   const repo = await findRepo(api, a.repo, existsSync(a.repo));
   if (a.branch) return { repo, branch: a.branch };
   const path = existsSync(a.repo) ? a.repo : repo.path;
   return { repo, branch: currentBranch(repoRootOf(path)) };
 }
 
-export async function wizAddTest(api: VerifyApi, a: RepoBranch & { path: string; content: string }) {
+export async function wizAddTest(api: VerilizerApi, a: RepoBranch & { path: string; content: string }) {
   const t = await target(api, a);
   const saved = await api.put<{ path: string; language: string; replaced: boolean }>(`/api/repos/${enc(t.repo.id)}/wizualizer/tests`, { branch: t.branch, path: a.path, content: a.content });
   const all = await api.get<Array<{ path: string }>>(`/api/repos/${enc(t.repo.id)}/wizualizer/tests?branch=${enc(t.branch)}`);
   return {
     saved: saved.path, language: saved.language, replaced: saved.replaced, branch: t.branch,
     temporaryTests: all.map((x) => x.path),
-    note: "Kept by the Verify server, outside the repo: it is copied into a throwaway checkout of the branch only while wiz_run records it.",
+    note: "Kept by the Verilizer server, outside the repo: it is copied into a throwaway checkout of the branch only while wiz_run records it.",
   };
 }
 
-export async function wizRemoveTest(api: VerifyApi, a: RepoBranch & { path: string }) {
+export async function wizRemoveTest(api: VerilizerApi, a: RepoBranch & { path: string }) {
   const t = await target(api, a);
   await api.del(`/api/repos/${enc(t.repo.id)}/wizualizer/tests?branch=${enc(t.branch)}&path=${enc(a.path)}`);
   const all = await api.get<Array<{ path: string }>>(`/api/repos/${enc(t.repo.id)}/wizualizer/tests?branch=${enc(t.branch)}`);
   return { removed: a.path, branch: t.branch, temporaryTests: all.map((x) => x.path) };
 }
 
-export async function wizRun(api: VerifyApi, a: RepoBranch & { tests?: string[]; base?: string; wait?: boolean; timeoutSec?: number; pollMs?: number }) {
+export async function wizRun(api: VerilizerApi, a: RepoBranch & { tests?: string[]; base?: string; wait?: boolean; timeoutSec?: number; pollMs?: number }) {
   const t = await target(api, a);
   let run = await api.post<WizRun>(`/api/repos/${enc(t.repo.id)}/wizualizer/runs`, { branch: t.branch, ...(a.tests?.length ? { tests: a.tests } : {}), ...(a.base ? { base: a.base } : {}) });
   if (a.wait !== false) {
@@ -57,7 +57,7 @@ export async function wizRun(api: VerifyApi, a: RepoBranch & { tests?: string[];
   return describeRun(api, t.repo, run);
 }
 
-export async function wizResult(api: VerifyApi, a: RepoBranch & { run?: string }) {
+export async function wizResult(api: VerilizerApi, a: RepoBranch & { run?: string }) {
   const t = await target(api, a);
   let id = a.run;
   if (!id) {
@@ -69,7 +69,7 @@ export async function wizResult(api: VerifyApi, a: RepoBranch & { run?: string }
 }
 
 /** A run as an agent needs it: outcome per test, which changed lines ran, and which no test reached. */
-export function describeRun(api: VerifyApi, repo: Repo, run: WizRun) {
+export function describeRun(api: VerilizerApi, repo: Repo, run: WizRun) {
   const lineSets = (byLine: Record<string, LineState> = {}) => {
     const pick = (st: LineState) => Object.entries(byLine).filter(([, s]) => s === st).map(([n]) => Number(n)).sort((x, y) => x - y);
     return { ran: pick("ran"), notRun: pick("not_run") };

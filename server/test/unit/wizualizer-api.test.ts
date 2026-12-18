@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApi } from '../../src/adapters/http/api.js';
-import { Verify } from '../../src/app/verify.js';
+import { Verilizer } from '../../src/app/verilizer.js';
 import { Wizualizer } from '../../src/app/wizualizer.js';
 import { Docker } from '../../src/adapters/docker.js';
 import type { WizRecorder } from '../../src/adapters/wiz.js';
@@ -48,7 +48,7 @@ const fake: WizRecorder = {
 const sh = (args: string[]) => execFileSync('git', ['-C', repoDir, '-c', 'user.name=t', '-c', 'user.email=t@localhost', '-c', 'commit.gpgsign=false', ...args]);
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-wiz-'));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-wiz-'));
   repoDir = path.join(tmp, 'shop');
   fs.mkdirSync(path.join(repoDir, 'inventory'), { recursive: true });
   fs.writeFileSync(path.join(repoDir, 'inventory', 'requirements.txt'), 'flask\n');
@@ -60,13 +60,13 @@ before(async () => {
   sh(['commit', '-qam', 'limit']);
   sh(['checkout', '-q', 'main']);
   const home = path.join(tmp, 'home');
-  const verify = new Verify({
+  const verilizer = new Verilizer({
     docker: new Docker({ unconfined: false }), home, edgeScript: '', flociImage: '', edgeImage: '', shimDir: null,
     startShim: async () => {}, secrets: () => undefined,
   }, async () => {});
-  await verify.addRepo(repoDir);
-  wiz = new Wizualizer({ home, recorder: fake, repo: (id) => verify.repo(id) });
-  server = createApi(verify, null, wiz);
+  await verilizer.addRepo(repoDir);
+  wiz = new Wizualizer({ home, recorder: fake, repo: (id) => verilizer.repo(id) });
+  server = createApi(verilizer, null, wiz);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });

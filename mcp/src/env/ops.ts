@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import type { VerifyApi } from "../api/client.js";
-import type { Branch, DbTable, EntryPoint, Env, QueueView, Repo, Run, ScenarioRun, SendResult, VerifyEvent } from "./types.js";
+import type { VerilizerApi } from "../api/client.js";
+import type { Branch, DbTable, EntryPoint, Env, QueueView, Repo, Run, ScenarioRun, SendResult, VerilizerEvent } from "./types.js";
 
 // What the API-backed tools do. Each returns a small object an agent can read: no full dumps.
 
@@ -16,16 +16,16 @@ export function clip(v: unknown, max = MAX_TEXT): unknown {
 
 export interface EnvRef { env?: string; repo?: string; branch?: string }
 
-export async function findRepo(api: VerifyApi, repo: string, register = false): Promise<Repo> {
+export async function findRepo(api: VerilizerApi, repo: string, register = false): Promise<Repo> {
   const repos = await api.get<Repo[]>("/api/repos");
   const abs = resolve(repo);
   const hit = repos.find((r) => r.id === repo || r.path === abs || r.path === repo || r.name === repo);
   if (hit) return hit;
-  if (!register) throw new Error(`The Verify server does not know the repo "${repo}". Start an env for it with env_start (that registers it).`);
+  if (!register) throw new Error(`The Verilizer server does not know the repo "${repo}". Start an env for it with env_start (that registers it).`);
   return api.post<Repo>("/api/repos", { path: abs });
 }
 
-async function defaultBranch(api: VerifyApi, repo: Repo): Promise<string> {
+async function defaultBranch(api: VerilizerApi, repo: Repo): Promise<string> {
   const branches = await api.get<Branch[]>(`/api/repos/${enc(repo.id)}/branches`);
   const d = branches.find((b) => b.default) ?? branches[0];
   if (!d) throw new Error(`The repo ${repo.name} has no branches.`);
@@ -33,7 +33,7 @@ async function defaultBranch(api: VerifyApi, repo: Repo): Promise<string> {
 }
 
 /** Finds an env by id, or by repo + branch (contract: "An env is found by repo + branch in GET /api/envs"). */
-export async function resolveEnv(api: VerifyApi, ref: EnvRef): Promise<Env> {
+export async function resolveEnv(api: VerilizerApi, ref: EnvRef): Promise<Env> {
   if (ref.env) return api.get<Env>(`/api/envs/${enc(ref.env)}`);
   if (!ref.repo) throw new Error("Say which env: pass env (its id) or repo (path or id) plus branch.");
   const repo = await findRepo(api, ref.repo);
@@ -54,7 +54,7 @@ export function summariseEnv(e: Env) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function envStart(api: VerifyApi, args: { repo: string; branch?: string; wait?: boolean; timeoutSec?: number; pollMs?: number }) {
+export async function envStart(api: VerilizerApi, args: { repo: string; branch?: string; wait?: boolean; timeoutSec?: number; pollMs?: number }) {
   const repo = await findRepo(api, args.repo, true);
   const branch = args.branch ?? (await defaultBranch(api, repo));
   const before = (await api.get<Env[]>("/api/envs")).find((e) => e.repo === repo.id && e.branch === branch && (e.status === "ready" || e.status === "starting"));
@@ -69,13 +69,13 @@ export async function envStart(api: VerifyApi, args: { repo: string; branch?: st
   const out = summariseEnv(env);
   const hint = env.status === "starting" ? "Still starting; check again with env_status."
     : env.status === "failed" ? "Start failed; read_logs for the failing service shows why."
-    : before ? "It was already running, so it does not have verify.yaml changes made since it started. env_stop, then env_start, to apply them."
+    : before ? "It was already running, so it does not have verilizer.yaml changes made since it started. env_stop, then env_start, to apply them."
     : env.services.some((s) => s.status === "failed") ? "A service failed after it started; read_logs for it shows why."
     : undefined;
   return hint ? { ...out, hint } : out;
 }
 
-export async function envStatus(api: VerifyApi, ref: EnvRef) {
+export async function envStatus(api: VerilizerApi, ref: EnvRef) {
   if (!ref.env && !ref.repo) {
     const envs = await api.get<Env[]>("/api/envs");
     return { envs: envs.map((e) => ({ env: e.id, repo: e.repo, branch: e.branch, status: e.status })) };
@@ -83,19 +83,19 @@ export async function envStatus(api: VerifyApi, ref: EnvRef) {
   return summariseEnv(await resolveEnv(api, ref));
 }
 
-export async function envStop(api: VerifyApi, ref: EnvRef) {
+export async function envStop(api: VerilizerApi, ref: EnvRef) {
   const env = await resolveEnv(api, ref);
   await api.del(`/api/envs/${enc(env.id)}`);
   return { env: env.id, stopped: true };
 }
 
-export async function envReset(api: VerifyApi, ref: EnvRef) {
+export async function envReset(api: VerilizerApi, ref: EnvRef) {
   const env = await resolveEnv(api, ref);
   await api.post(`/api/envs/${enc(env.id)}/reset`);
   return { env: env.id, reset: true, note: "Resources are back to their seed; queues and history are cleared." };
 }
 
-export async function listEntrypoints(api: VerifyApi, ref: EnvRef) {
+export async function listEntrypoints(api: VerilizerApi, ref: EnvRef) {
   const env = await resolveEnv(api, ref);
   const eps = await api.get<EntryPoint[]>(`/api/envs/${enc(env.id)}/entrypoints`);
   return {
@@ -108,7 +108,7 @@ export async function listEntrypoints(api: VerifyApi, ref: EnvRef) {
   };
 }
 
-export async function send(api: VerifyApi, args: EnvRef & { entrypoint: string; preset?: string; headers?: Record<string, string>; body?: unknown; method?: string; path?: string; settleMs?: number }) {
+export async function send(api: VerilizerApi, args: EnvRef & { entrypoint: string; preset?: string; headers?: Record<string, string>; body?: unknown; method?: string; path?: string; settleMs?: number }) {
   const env = await resolveEnv(api, args);
   let headers = args.headers;
   let body = args.body;
@@ -160,13 +160,13 @@ export function summariseRun(run: Run) {
   };
 }
 
-function logLine(e: VerifyEvent): string {
+function logLine(e: VerilizerEvent): string {
   const fields = e.fields && typeof e.fields === "object" && Object.keys(e.fields as object).length ? ` ${JSON.stringify(e.fields)}` : "";
   const ts = typeof e.ts === "number" ? new Date(e.ts).toISOString().slice(11, 23) + " " : "";
   return String(clip(`${ts}${e.service ?? "?"} ${String(e.level ?? "info").toUpperCase()} ${e.message ?? e.raw ?? ""}${fields}`, MAX_TEXT));
 }
 
-export async function readLogs(api: VerifyApi, args: EnvRef & { service?: string; limit?: number; level?: string; contains?: string; before?: string }) {
+export async function readLogs(api: VerilizerApi, args: EnvRef & { service?: string; limit?: number; level?: string; contains?: string; before?: string }) {
   const env = await resolveEnv(api, args);
   const limit = Math.min(Math.max(args.limit ?? 50, 1), 200);
   const q = new URLSearchParams();
@@ -174,7 +174,7 @@ export async function readLogs(api: VerifyApi, args: EnvRef & { service?: string
   // Fetch more than asked when filtering client-side, still bounded.
   q.set("limit", String(args.level || args.contains ? 1000 : limit));
   if (args.before) q.set("before", args.before);
-  const raw = await api.get<VerifyEvent[] | { logs: VerifyEvent[] }>(`/api/envs/${enc(env.id)}/logs?${q}`);
+  const raw = await api.get<VerilizerEvent[] | { logs: VerilizerEvent[] }>(`/api/envs/${enc(env.id)}/logs?${q}`);
   let logs = Array.isArray(raw) ? raw : raw?.logs ?? [];
   if (args.level) {
     const order = ["debug", "info", "warn", "error"];
@@ -189,7 +189,7 @@ export async function readLogs(api: VerifyApi, args: EnvRef & { service?: string
   };
 }
 
-export async function dbRows(api: VerifyApi, args: EnvRef & { resource: string; table?: string; limit?: number; where?: Record<string, unknown> }) {
+export async function dbRows(api: VerilizerApi, args: EnvRef & { resource: string; table?: string; limit?: number; where?: Record<string, unknown> }) {
   const env = await resolveEnv(api, args);
   const base = `/api/envs/${enc(env.id)}/db/${enc(args.resource)}/tables`;
   if (!args.table) {
@@ -209,7 +209,7 @@ export async function dbRows(api: VerifyApi, args: EnvRef & { resource: string; 
   };
 }
 
-export async function queueHistory(api: VerifyApi, args: EnvRef & { resource: string; limit?: number }) {
+export async function queueHistory(api: VerilizerApi, args: EnvRef & { resource: string; limit?: number }) {
   const env = await resolveEnv(api, args);
   const limit = Math.min(Math.max(args.limit ?? 20, 1), 100);
   const q = await api.get<QueueView>(`/api/envs/${enc(env.id)}/queues/${enc(args.resource)}`);
@@ -220,7 +220,7 @@ export async function queueHistory(api: VerifyApi, args: EnvRef & { resource: st
   };
 }
 
-export async function runScenario(api: VerifyApi, args: EnvRef & { name: string }) {
+export async function runScenario(api: VerilizerApi, args: EnvRef & { name: string }) {
   const env = await resolveEnv(api, args);
   const r = await api.post<ScenarioRun>(`/api/envs/${enc(env.id)}/scenarios/${enc(args.name)}/run`);
   return {

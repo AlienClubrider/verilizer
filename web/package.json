@@ -1,8 +1,8 @@
 {
-  "name": "verify-web",
+  "name": "verilizer-web",
   "private": true,
   "version": "0.1.0",
-  "description": "Verify's screen: static files the server serves at /",
+  "description": "Verilizer's screen: static files the server serves at /",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

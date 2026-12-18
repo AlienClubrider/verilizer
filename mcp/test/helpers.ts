@@ -12,7 +12,7 @@ process.on("exit", () => { for (const d of copies) rmSync(d, { recursive: true, 
 
 /** A throwaway copy of a fixture repo, so tests can write into it; removed when the test process exits. */
 export function copyFixture(name: string): string {
-  const dir = mkdtempSync(join(tmpdir(), `verify-mcp-${name}-`));
+  const dir = mkdtempSync(join(tmpdir(), `verilizer-mcp-${name}-`));
   copies.push(dir);
   cpSync(join(FIXTURES, name), dir, { recursive: true });
   return dir;

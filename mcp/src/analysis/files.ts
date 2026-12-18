@@ -4,7 +4,7 @@ import type { Finding } from "./types.js";
 
 const SKIP_DIRS = new Set([
   ".git", "node_modules", "target", "build", "dist", "out", ".gradle", ".idea", ".vscode", "venv", ".venv", "env",
-  "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".next", "coverage", ".verify", "vendor", ".terraform",
+  "__pycache__", ".mypy_cache", ".pytest_cache", ".tox", ".next", "coverage", ".verilizer", ".verify", "vendor", ".terraform",
 ]);
 const TEXT_EXT = /\.(java|kt|kts|groovy|js|mjs|cjs|ts|mts|cts|jsx|tsx|py|go|properties|ya?ml|json|toml|cfg|ini|xml|sql|txt|env|example|sample|conf|gradle)$/i;
 const NAMED_FILES = /^(Dockerfile.*|.*\.Dockerfile|Procfile|Makefile|\.env.*|requirements.*\.txt|Pipfile|go\.mod|mvnw|gradlew|\.java-version|\.tool-versions|\.sdkmanrc)$/i;

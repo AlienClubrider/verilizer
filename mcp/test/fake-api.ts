@@ -1,4 +1,4 @@
-// A small in-memory stand-in for the Verify server's HTTP API, shaped exactly as docs/CONTRACT.md
+// A small in-memory stand-in for the Verilizer server's HTTP API, shaped exactly as docs/CONTRACT.md
 // ("HTTP API" + "Response shapes"). Used only by tests; the integrator connects the real server.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";

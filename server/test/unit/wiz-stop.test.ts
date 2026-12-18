@@ -1,4 +1,4 @@
-// Stopping Verify during a Wizualizer recording ends the recorder too: wiz and the test process it started.
+// Stopping Verilizer during a Wizualizer recording ends the recorder too: wiz and the test process it started.
 // Uses the real WizCli adapter with a stand-in `wiz` script that starts a long-running child, like pytest.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Verify } from '../../src/app/verify.js';
+import { Verilizer } from '../../src/app/verilizer.js';
 import { Wizualizer } from '../../src/app/wizualizer.js';
 import { Docker } from '../../src/adapters/docker.js';
 import { WizCli } from '../../src/adapters/wiz.js';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-wizstop-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-wizstop-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -44,12 +44,12 @@ test('stopping the Wizualizer during a recording ends wiz and the test process i
   ].join('\n') + '\n', { mode: 0o755 });
 
   const home = path.join(tmp, 'home');
-  const verify = new Verify({
+  const verilizer = new Verilizer({
     docker: new Docker({ unconfined: false }), home, edgeScript: '', flociImage: '', edgeImage: '', shimDir: null,
     startShim: async () => {}, secrets: () => undefined,
   }, async () => {});
-  await verify.addRepo(repoDir);
-  const wiz = new Wizualizer({ home, recorder: new WizCli(bin), repo: (id) => verify.repo(id) });
+  await verilizer.addRepo(repoDir);
+  const wiz = new Wizualizer({ home, recorder: new WizCli(bin), repo: (id) => verilizer.repo(id) });
   await wiz.putTest('shop', { branch: 'main', path: 'tests/test_a.py', content: 'def test_a():\n    pass\n' });
   const run = await wiz.startRun('shop', { branch: 'main' });
 
@@ -64,6 +64,6 @@ test('stopping the Wizualizer during a recording ends wiz and the test process i
   const saved = wiz.getRun('shop', run.id);
   assert.equal(saved.state, 'failed');
   assert.match(saved.error ?? '', /stopped during this run/);
-  await assert.rejects(wiz.startRun('shop', { branch: 'main' }), /Verify is stopping/);
+  await assert.rejects(wiz.startRun('shop', { branch: 'main' }), /Verilizer is stopping/);
   assert.deepEqual(fs.readdirSync(path.join(home, 'worktrees')), [], 'the run worktree is removed');
 });

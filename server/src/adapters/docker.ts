@@ -1,4 +1,4 @@
-// Docker through its CLI (no SDK dependency). Everything Verify creates carries the label verify.env=<env id>.
+// Docker through its CLI (no SDK dependency). Everything Verilizer creates carries the label verilizer.env=<env id>.
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 
 export interface DockerOptions {
@@ -47,7 +47,7 @@ export class Docker {
   }
 
   /**
-   * Builds an image. `dockerfile` is a path, or `{ text }` for a Dockerfile Verify wrote (sent on stdin, never saved).
+   * Builds an image. `dockerfile` is a path, or `{ text }` for a Dockerfile Verilizer wrote (sent on stdin, never saved).
    * `secrets` are build secrets (id -> file on this machine), mounted only into the RUN steps that ask for them.
    */
   async build(tag: string, context: string, dockerfile: string | { text: string }, labels: Record<string, string>, onLine?: (l: string) => void,

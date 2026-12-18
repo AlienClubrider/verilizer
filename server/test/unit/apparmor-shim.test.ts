@@ -18,7 +18,7 @@ test('only container creates are rewritten, and only the AppArmor option is adde
 });
 
 test('the shim forwards to the target socket, rewrites creates, and its socket is private', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-shim-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verilizer-shim-'));
   const target = path.join(dir, 'docker.sock');
   const seen: { method?: string; url?: string; body: string }[] = [];
   const fake = http.createServer((req, res) => {

@@ -1,6 +1,6 @@
-// Port to the Verify server's HTTP API (docs/CONTRACT.md). Tools depend on this interface, not on fetch.
+// Port to the Verilizer server's HTTP API (docs/CONTRACT.md). Tools depend on this interface, not on fetch.
 
-export interface VerifyApi {
+export interface VerilizerApi {
   readonly baseUrl: string;
   get<T = unknown>(path: string): Promise<T>;
   post<T = unknown>(path: string, body?: unknown): Promise<T>;
@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 export const DEFAULT_BASE_URL = "http://127.0.0.1:8895";
 
-export function httpApi(baseUrl = process.env.VERIFY_URL || DEFAULT_BASE_URL, timeoutMs = 30_000): VerifyApi {
+export function httpApi(baseUrl = process.env.VERILIZER_URL || process.env.VERIFY_URL || DEFAULT_BASE_URL, timeoutMs = 30_000): VerilizerApi {
   const base = baseUrl.replace(/\/+$/, "");
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     let res: Response;
@@ -27,7 +27,7 @@ export function httpApi(baseUrl = process.env.VERIFY_URL || DEFAULT_BASE_URL, ti
       });
     } catch (e) {
       const why = (e as Error).name === "TimeoutError" ? `did not answer within ${timeoutMs / 1000}s` : "is not reachable";
-      throw new ApiError(`The Verify server at ${base} ${why}. Start it (or set VERIFY_URL), then try again.`, 0);
+      throw new ApiError(`The Verilizer server at ${base} ${why}. Start it with "verilizer start" (or set VERILIZER_URL), then try again.`, 0);
     }
     const text = await res.text();
     let data: unknown = undefined;

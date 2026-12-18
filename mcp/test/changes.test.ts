@@ -91,7 +91,7 @@ test("python: a new rule module reached through the route that calls it, not thr
   assert.deepEqual(r.unreached, []);
   const plan = r.testPlan[0] as Record<string, unknown>;
   assert.deepEqual([plan.service, plan.language, plan.framework, plan.wizualizer, plan.runner, plan.testPath, plan.httpClient],
-    ["inventory", "python", "flask", true, "pytest", "inventory/tests/test_verify_<what>.py", "app.test_client()"]);
+    ["inventory", "python", "flask", true, "pytest", "inventory/tests/test_verilizer_<what>.py", "app.test_client()"]);
   // nothing left behind: no worktree, the checkout is untouched
   assert.equal(execFileSync("git", ["-C", repo, "worktree", "list"]).toString().trim().split("\n").length, 1);
   assert.equal(execFileSync("git", ["-C", repo, "status", "--porcelain"]).toString(), "");

@@ -1,11 +1,11 @@
 {
-  "name": "verify-mcp",
+  "name": "verilizer-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Verify MCP server (stdio): repo analysis, verify.yaml setup and env tools over the Verify HTTP API",
+  "description": "Verilizer MCP server (stdio): repo analysis, verilizer.yaml setup and env tools over the Verilizer HTTP API",
   "type": "module",
   "bin": {
-    "verify-mcp": "dist/src/index.js"
+    "verilizer-mcp": "dist/src/index.js"
   },
   "engines": {
     "node": ">=22"

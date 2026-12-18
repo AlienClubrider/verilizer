@@ -1,5 +1,5 @@
 // Which services a branch environment runs: those whose watch patterns match the diff, plus what they need.
-import type { VerifyConfig } from './config.js';
+import type { VerilizerConfig } from './config.js';
 
 /** Glob to RegExp: `**` any depth, `*` within one path segment, `?` one character. */
 export function globToRegExp(glob: string): RegExp {
@@ -30,7 +30,7 @@ export interface ServicePick {
  * changed = files changed on the branch against the default branch (null when unknown).
  * No changed file touches any service (or no diff at all): every service runs.
  */
-export function pickServices(config: VerifyConfig, changed: string[] | null): ServicePick[] {
+export function pickServices(config: VerilizerConfig, changed: string[] | null): ServicePick[] {
   const names = Object.keys(config.services);
   const picked = new Map<string, string>();
   if (changed && changed.length) {
@@ -58,7 +58,7 @@ export function pickServices(config: VerifyConfig, changed: string[] | null): Se
 }
 
 /** Resources needed by the picked services, plus subscriber queues of picked topics. */
-export function pickResources(config: VerifyConfig, services: string[]): string[] {
+export function pickResources(config: VerilizerConfig, services: string[]): string[] {
   const out = new Set<string>();
   for (const s of services) for (const n of config.services[s].needs) if (config.resources[n]) out.add(n);
   // resources referenced only through env placeholders still need to exist

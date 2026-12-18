@@ -47,7 +47,7 @@ export async function addWorktree(repo: string, path: string, branch: string): P
   if (fs.existsSync(path)) await removeWorktree(repo, path);
   await git(repo, ['worktree', 'add', '--detach', '--force', path, branch]);
   // images often run as a non-root user; with a private umask (077) checked-out files would be unreadable to it.
-  // The worktree lives inside Verify's own 0700 home folder, so this exposes nothing.
+  // The worktree lives inside Verilizer's own 0700 home folder, so this exposes nothing.
   await new Promise<void>((resolve, reject) => execFile('chmod', ['-R', 'go+rX', path], (err) => (err ? reject(err) : resolve())));
 }
 

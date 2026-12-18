@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { analyzeRepo } from "./analysis/analyze.js";
-import type { VerifyApi } from "./api/client.js";
+import type { VerilizerApi } from "./api/client.js";
 import { savePreset, saveScenario, validateRepoConfig, writeConfig } from "./config/write.js";
 import * as ops from "./env/ops.js";
 import { changedCode, changedEntrypoints } from "./changes/changes.js";
@@ -32,14 +32,14 @@ export const TOOL_NAMES = [
   "changed_code", "changed_entrypoints", "wiz_add_test", "wiz_remove_test", "wiz_run", "wiz_result",
 ] as const;
 
-export function createServer(api: VerifyApi): McpServer {
+export function createServer(api: VerilizerApi): McpServer {
   const server = new McpServer(
-    { name: "verify", version: "0.1.0" },
+    { name: "verilizer", version: "0.1.0" },
     {
       instructions:
-        "Verify runs a repo's services for one branch in containers (deps from floci) so a change can be tried for real. " +
+        "Verilizer runs a repo's services for one branch in containers (deps from floci) so a change can be tried for real. " +
         "To set up a new repo: analyze_repo -> write_config -> validate_config -> env_start -> send -> save_scenario. " +
-        "Only verify.yaml and files under .verify/ are ever written to the repo; secrets go in as ${secret.NAME}. " +
+        "Only verilizer.yaml and files under .verilizer/ are ever written to the repo; secrets go in as ${secret.NAME}. " +
         "To test a branch's changes with Wizualizer: changed_entrypoints -> write temporary tests -> wiz_add_test -> wiz_run -> wiz_result (tests stay outside the repo).",
     },
   );
@@ -52,7 +52,7 @@ export function createServer(api: VerifyApi): McpServer {
       "(postgres, mysql, sqs, sns, s3, redis, kafka) with the env vars and config keys pointing at them, entry points (HTTP method+path, queue/topic " +
       "listeners, schedules) with handler names, calls that leave the service (toService set when the target is another service in this repo), and " +
       "`unknowns`: things it could not work out. Every finding has file and line so you can check it. Nothing is written to the repo. " +
-      "Use this first, read the files behind anything unclear, then build verify.yaml with write_config.",
+      "Use this first, read the files behind anything unclear, then build verilizer.yaml with write_config.",
     inputSchema: {
       repo: repoPath,
       service: z.string().optional().describe("Only return findings for this service name."),
@@ -65,26 +65,26 @@ export function createServer(api: VerifyApi): McpServer {
   })());
 
   server.registerTool("write_config", {
-    title: "Write verify.yaml",
+    title: "Write verilizer.yaml",
     description:
-      "Writes verify.yaml in the repo root plus only the .verify/ files it points to, after validating them. Format (version 1): " +
-      "services.<name> = { path, build: .verify/<name>.Dockerfile (only if the repo has no Dockerfile for it) | dockerfile: <repo's own> | image | " +
-      "java: {} (Java services: Verify builds the module at path itself with the repo's Maven or Gradle, wrapper or not, on the JDK the repo asks for, " +
+      "Writes verilizer.yaml in the repo root plus only the .verilizer/ files it points to, after validating them. Format (version 1): " +
+      "services.<name> = { path, build: .verilizer/<name>.Dockerfile (only if the repo has no Dockerfile for it) | dockerfile: <repo's own> | image | " +
+      "java: {} (Java services: Verilizer builds the module at path itself with the repo's Maven or Gradle, wrapper or not, on the JDK the repo asks for, " +
       "dependencies cached between starts; prefer it for every Java service without a Dockerfile, a multi-module build, or a Dockerfile that copies a prebuilt jar " +
       "(analyze_repo: build.java.dockerfileNeedsJar); add main: <class> when analyze_repo found no single main class, jdk: N only to override), port, health?, " +
       "env: { NAME: \"${db.orders.url}\" | \"${db.orders.jdbcUrl}\" (Java) | \"${queue.x.url}\" | \"${stub.payments.url}\" | \"${secret.NAME}\" | literal; only db.X.url|jdbcUrl|host|port|name|user|password, queue.X.url|name|arn, topic.X.arn|name, bucket.X.name, stub.X.url, secret.NAME are filled; AWS_ENDPOINT_URL, AWS_REGION, dummy AWS keys and SPRING_CLOUD_AWS_ENDPOINT already point at the local emulator, so don't set them }, needs: [resource names], watch: [path globs] }; " +
-      "resources.<kind.name> = { type: postgres (db.x)|sqs (queue.x)|sns (topic.x)|s3 (bucket.x), seed?: .verify/seed/x.sql, subscribers?: [queues] (sns only) }; " +
+      "resources.<kind.name> = { type: postgres (db.x)|sqs (queue.x)|sns (topic.x)|s3 (bucket.x), seed?: .verilizer/seed/x.sql, subscribers?: [queues] (sns only) }; " +
       "stubs.<name> = { env: PAYMENTS_URL, routes: [{ match: \"POST /charge\", status: 200, body: {...} }] } for calls that leave the repo; " +
       "entrypoints: [{ id, kind: http|sqs|sns|s3|schedule, service, method, path | queue | topic, presets: [{ name, headers, body }] }]; " +
-      "scenarios: .verify/scenarios. Rules: files must be under .verify/ and referenced by the config; never put literal secrets (passwords, tokens, keys) " +
-      "anywhere, use ${secret.NAME}. Refuses to replace an existing verify.yaml unless overwrite is true. Returns {ok, errors, warnings, written}.",
+      "scenarios: .verilizer/scenarios. Rules: files must be under .verilizer/ and referenced by the config; never put literal secrets (passwords, tokens, keys) " +
+      "anywhere, use ${secret.NAME}. Refuses to replace an existing verilizer.yaml unless overwrite is true. Returns {ok, errors, warnings, written}.",
     inputSchema: {
       repo: repoPath,
-      config: z.record(z.string(), json).optional().describe("verify.yaml content as a JSON object. Give this or yaml."),
-      yaml: z.string().optional().describe("verify.yaml content as YAML text (kept as written, comments included). Give this or config."),
-      files: z.array(z.object({ path: z.string().describe("Repo-relative path under .verify/"), content: z.string() })).optional()
+      config: z.record(z.string(), json).optional().describe("verilizer.yaml content as a JSON object. Give this or yaml."),
+      yaml: z.string().optional().describe("verilizer.yaml content as YAML text (kept as written, comments included). Give this or config."),
+      files: z.array(z.object({ path: z.string().describe("Repo-relative path under .verilizer/"), content: z.string() })).optional()
         .describe("Extra files: Dockerfiles for services without one, seed SQL, scenario YAMLs."),
-      overwrite: z.boolean().optional().describe("Replace an existing verify.yaml."),
+      overwrite: z.boolean().optional().describe("Replace an existing verilizer.yaml."),
     },
   }, (a) => run(() => {
     if (!a.config === !a.yaml) throw new Error("Give exactly one of config (object) or yaml (text).");
@@ -92,9 +92,9 @@ export function createServer(api: VerifyApi): McpServer {
   })());
 
   server.registerTool("validate_config", {
-    title: "Validate verify.yaml",
+    title: "Validate verilizer.yaml",
     description:
-      "Checks verify.yaml (from the repo, or the yaml text you pass) and the saved scenarios against the Verify format: keys, types, references between " +
+      "Checks verilizer.yaml (from the repo, or the yaml text you pass) and the saved scenarios against the Verilizer format: keys, types, references between " +
       "services/resources/entry points, that referenced files exist, and that no secret is written literally. Returns {ok, errors[], warnings[]} in plain sentences.",
     inputSchema: { repo: repoPath, yaml: z.string().optional().describe("YAML text to check instead of the file on disk.") },
   }, (a) => run(() => validateRepoConfig(a.repo, a.yaml))());
@@ -102,7 +102,7 @@ export function createServer(api: VerifyApi): McpServer {
   server.registerTool("env_start", {
     title: "Start an env",
     description:
-      "Starts (or restarts) the env for a repo + branch on the Verify server: the branch gets its own worktree, the services its diff touches plus their " +
+      "Starts (or restarts) the env for a repo + branch on the Verilizer server: the branch gets its own worktree, the services its diff touches plus their " +
       "resources start in containers. Registers the repo with the server if needed. Waits until ready or failed (up to timeoutSec) unless wait is false. " +
       "Returns env id, status, each service's status/port/reason and resource states.",
     inputSchema: {
@@ -140,11 +140,11 @@ export function createServer(api: VerifyApi): McpServer {
   server.registerTool("save_preset", {
     title: "Save a preset",
     description:
-      "Adds or replaces (by name) a ready-made request on an entry point in the repo's verify.yaml, keeping comments. Presets show as clickable templates " +
-      "on the Verify screen. Never put real credentials in headers; use ${secret.NAME}.",
+      "Adds or replaces (by name) a ready-made request on an entry point in the repo's verilizer.yaml, keeping comments. Presets show as clickable templates " +
+      "on the Verilizer screen. Never put real credentials in headers; use ${secret.NAME}.",
     inputSchema: {
       repo: repoPath,
-      entrypoint: z.string().describe("Entry point id in verify.yaml."),
+      entrypoint: z.string().describe("Entry point id in verilizer.yaml."),
       name: z.string().min(1).describe("Preset name shown on the screen, e.g. \"Simple order\"."),
       headers: z.record(z.string(), z.string()).optional(),
       body: json.optional().describe("Request body (JSON) or message body for queue/topic entry points."),
@@ -187,7 +187,7 @@ export function createServer(api: VerifyApi): McpServer {
     description: "Without table: lists the tables of a database resource (e.g. db.orders). With table: columns, primary key and up to limit rows (default 20, max 100), cells clipped. where filters by exact column values.",
     inputSchema: {
       ...envRef,
-      resource: z.string().describe("Database resource name from verify.yaml, e.g. db.orders."),
+      resource: z.string().describe("Database resource name from verilizer.yaml, e.g. db.orders."),
       table: z.string().optional(),
       limit: z.number().int().min(1).max(100).optional(),
       where: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("Exact-match filter, e.g. {\"status\": \"NEW\"}."),
@@ -207,9 +207,9 @@ export function createServer(api: VerifyApi): McpServer {
   server.registerTool("save_scenario", {
     title: "Save a scenario",
     description:
-      "Saves a repeatable test as .verify/scenarios/<name>.yaml (adds scenarios: .verify/scenarios to verify.yaml if missing). Steps send to entry points " +
+      "Saves a repeatable test as .verilizer/scenarios/<name>.yaml (adds scenarios: .verilizer/scenarios to verilizer.yaml if missing). Steps send to entry points " +
       "(by preset and/or body) and check results. expect keys: status (HTTP status), db ([{resource, table, where, count}]), queue ([{resource, state, count}]), " +
-      "logs ([{service, contains}]). Entry points and presets must exist in verify.yaml.",
+      "logs ([{service, contains}]). Entry points and presets must exist in verilizer.yaml.",
     inputSchema: {
       repo: repoPath,
       name: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/).describe("File-safe name, e.g. order-reaches-billing."),
@@ -263,9 +263,9 @@ export function createServer(api: VerifyApi): McpServer {
   server.registerTool("wiz_add_test", {
     title: "Add a temporary test",
     description:
-      "Registers a temporary test you wrote for a branch's changes. It is kept by the Verify server outside the repo (never committed, never in the " +
+      "Registers a temporary test you wrote for a branch's changes. It is kept by the Verilizer server outside the repo (never committed, never in the " +
       "PR) and copied into a throwaway checkout of the branch only while wiz_run records it. path is where it would sit in the repo: a pytest file " +
-      "(e.g. inventory/tests/test_verify_reserve.py) or a JUnit class under src/test/java ending in Test/Tests/IT. It must not be a file the branch " +
+      "(e.g. inventory/tests/test_verilizer_reserve.py) or a JUnit class under src/test/java ending in Test/Tests/IT. It must not be a file the branch " +
       "already has. The same path again replaces it. Stub databases, queues and outside calls inside the test. Returns the branch's temporary tests.",
     inputSchema: {
       ...wizTarget,
@@ -287,7 +287,7 @@ export function createServer(api: VerifyApi): McpServer {
       "with the JDK and Maven/Gradle the repo asks for, provided by mise, and the project's own dependencies) and " +
       "marks which of the branch's changed lines each test ran. Waits until done (up to timeoutSec) unless wait is false. Returns pass/fail per test " +
       "with the failure message, the function under test, changed lines ran / not run per file, and changedLinesNoTestRan: write more tests for " +
-      "those, or fix a failing test, then run again. The run shows on Verify's Wizualizer tab for the branch.",
+      "those, or fix a failing test, then run again. The run shows on Verilizer's Wizualizer tab for the branch.",
     inputSchema: {
       ...wizTarget,
       tests: z.array(z.string()).optional().describe("Only these test ids (as wiz_result lists them) or test files. Default: all."),

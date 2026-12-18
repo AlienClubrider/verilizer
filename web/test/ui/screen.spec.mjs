@@ -114,7 +114,7 @@ test("the editor checks JSON, resets, and saves an edited preset back", async ({
   await page.locator("#edBody").fill(JSON.stringify(body, null, 2));
   await expect(page.locator("#saveBtn")).toBeVisible();
   await page.locator("#saveBtn").click();
-  await expect(page.locator("#edSrcRow .saved")).toHaveText("Saved to verify.yaml");
+  await expect(page.locator("#edSrcRow .saved")).toHaveText("Saved to verilizer.yaml");
   await expect(page.locator("#saveBtn")).toBeHidden();
   await page.reload();
   await page.locator(".preset", { hasText: "Create an order" }).click();
@@ -235,16 +235,16 @@ test("Wizualizer: the branch's runs, Wizualizer's own page for the picked test, 
   await expect(tabs.nth(2).locator(".no")).toHaveCount(1);
   const frame = page.locator("#wizBody iframe");
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
-  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verify_refunds.py::test_full_refund");
+  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verilizer_refunds.py::test_full_refund");
   await tabs.nth(2).click();
   await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
-  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verify_refunds.py::test_refund_twice_is_refused");
+  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verilizer_refunds.py::test_refund_twice_is_refused");
 
   // an older run
   await runs.nth(1).click();
   await expect(tabs).toHaveCount(1);
   await expect(page.locator("#wizSum")).toHaveText("· 1 passed");
-  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verify_refunds.py::test_full_refund");
+  await expect(page.frameLocator("#wizBody iframe").locator("#t")).toHaveText("tests/test_verilizer_refunds.py::test_full_refund");
 
   // a branch without runs says what to do; reloading keeps the tab
   await page.locator("#branchBtn").click();

@@ -26,7 +26,7 @@ export class ScenarioList {
   render() {
     $("#scnCount").textContent = this.list.length ? plural(this.list.length, "scenario") : "none";
     if (!this.list.length) {
-      $("#scns").innerHTML = `<div class="empty">No saved scenarios in this repo yet. Ask the Verify MCP to save one from a run.</div>`;
+      $("#scns").innerHTML = `<div class="empty">No saved scenarios in this repo yet. Ask the Verilizer MCP to save one from a run.</div>`;
       return;
     }
     $("#scns").innerHTML = this.list

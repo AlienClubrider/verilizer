@@ -47,7 +47,7 @@ test('Maven multi-module with a wrapper: module, aggregator root, wrapper versio
   const df = javaDockerfile(tc, 'com.h.payments.App', 8080);
   assert.match(df, /FROM eclipse-temurin:17-jdk AS build/);
   assert.match(df, /sh \.\/mvnw -B .* -pl services\/payments -am package/);
-  assert.match(df, /--mount=type=cache,id=verify-java-m2,target=\/cache\/m2/);
+  assert.match(df, /--mount=type=cache,id=verilizer-java-m2,target=\/cache\/m2/);
   assert.match(df, /cp -r services\/payments\/target\/classes \/out\/classes/);
   assert.match(df, /FROM eclipse-temurin:17-jre/);
   assert.match(df, /"\/app\/classes:\/app\/lib\/\*", "com\.h\.payments\.App"/);
@@ -92,9 +92,9 @@ test('Gradle Kotlin DSL, multi-project, toolchain in the root build, wrapper wit
   assert.deepEqual(findMainClass(r, 'api'), { value: 'rates.api.Main', from: 'api/build.gradle.kts' });
   const df = javaDockerfile(tc, 'rates.api.Main');
   assert.match(df, /FROM eclipse-temurin:21-jdk AS build/);
-  assert.match(df, /sh \.\/gradlew --no-daemon .* :api:verifyRuntime -x test/);
-  assert.match(df, /id=verify-java-gradle/);
-  assert.match(df, /cp -r api\/build\/verify-runtime\/\. \/out\//);
+  assert.match(df, /sh \.\/gradlew --no-daemon .* :api:verilizerRuntime -x test/);
+  assert.match(df, /id=verilizer-java-gradle/);
+  assert.match(df, /cp -r api\/build\/verilizer-runtime\/\. \/out\//);
 });
 
 test('Gradle without a wrapper: jvmToolchain, a convention plugin, and the gradle image', () => {
@@ -164,7 +164,7 @@ test('main class: Spring Boot application, a single plain main, or a clear probl
   assert.equal((findMainClass(pomMain, '.') as { value: string }).value, 'x.Start');
 });
 
-test('verify.yaml: java as the way a service is built', () => {
+test('verilizer.yaml: java as the way a service is built', () => {
   const yaml = (svc: string) => `version: 1\nservices:\n  billing:\n    path: billing\n${svc}\n    port: 8082\n`;
   const ok = parseConfig(yaml('    java: { main: com.example.billing.BillingApplication, jdk: 21 }'));
   assert.ok(ok.ok, JSON.stringify(ok));

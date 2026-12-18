@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseConfig, fillPlaceholders } from '../../src/domain/config.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const shopYaml = fs.readFileSync(path.join(repoRoot, 'examples/shop/verify.yaml'), 'utf8');
+const shopYaml = fs.readFileSync(path.join(repoRoot, 'examples/shop/verilizer.yaml'), 'utf8');
 
 // The shape the MCP's agent wrote for a Java repo (schedule entry point without a schedule key, sqs with service).
 const agentYaml = `
@@ -21,13 +21,13 @@ services:
     watch: ["orders/**"]
   billing:
     path: billing
-    build: .verify/billing.Dockerfile
+    build: .verilizer/billing.Dockerfile
     port: 8082
     health: /health
     env: { ORDER_EVENTS_QUEUE: "\${queue.order-events.name}", INVOICE_BUCKET: "\${bucket.invoices.name}" }
     needs: [queue.order-events, bucket.invoices]
 resources:
-  db.orders: { type: postgres, seed: .verify/seed/orders.sql }
+  db.orders: { type: postgres, seed: .verilizer/seed/orders.sql }
   queue.order-events: { type: sqs }
   bucket.invoices: { type: s3 }
 stubs:
@@ -36,7 +36,7 @@ entrypoints:
   - { id: orders-create, kind: http, service: orders, method: POST, path: /orders, presets: [{ name: Simple order, body: { sku: X, qty: 2 } }] }
   - { id: billing-order-event, kind: sqs, service: billing, queue: queue.order-events, presets: [{ name: Order placed, body: { id: 1 } }] }
   - { id: billing-close, kind: schedule, service: billing, presets: [{ name: Run now }] }
-scenarios: .verify/scenarios
+scenarios: .verilizer/scenarios
 `;
 
 test('the sample shop config is valid', () => {
@@ -84,7 +84,7 @@ entrypoints:
   assert.match(all, /Service api needs db\.nope, but there is no resource or service with that name\./);
   assert.match(all, /env A uses \$\{db\.missing\.url\}, but there is no postgres resource named db\.missing\./);
   assert.match(all, /env B uses \$\{queue\.q\.port\}, but queue values are url, name, arn\./);
-  assert.match(all, /env C uses \$\{foo\.bar\}, which is not a value Verify knows\./);
+  assert.match(all, /env C uses \$\{foo\.bar\}, which is not a value Verilizer knows\./);
   assert.match(all, /Resource orders is a postgres, so its name must look like db\.<name>/);
   assert.match(all, /Topic topic\.t lists subscriber queue\.none, but there is no sqs resource with that name\./);
   assert.match(all, /Entry point e1 points at service ghost, which is not in services\./);
@@ -95,7 +95,7 @@ entrypoints:
 test('broken YAML says which line', () => {
   const r = parseConfig('version: 1\nservices:\n  a: [unclosed\n');
   assert.equal(r.ok, false);
-  assert.match(r.errors[0], /^verify\.yaml is not valid YAML on line \d+/);
+  assert.match(r.errors[0], /^verilizer\.yaml is not valid YAML on line \d+/);
 });
 
 test('placeholders are filled and unknown ones left visible', () => {

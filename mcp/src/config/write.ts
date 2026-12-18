@@ -3,9 +3,17 @@ import { dirname, join, resolve } from "node:path";
 import { parseDocument, stringify } from "yaml";
 import { validateConfig, validateConfigText, validateScenario, type ValidationResult } from "./validate.js";
 
-// Everything the tool adds to a user's repo goes through here: verify.yaml plus files under .verify/ that it points to.
+// Everything the tool adds to a user's repo goes through here: verilizer.yaml plus files under .verilizer/ that it points to.
 
-export const CONFIG_FILE = "verify.yaml";
+export const CONFIG_FILE = "verilizer.yaml";
+/** Names from before the rename to Verilizer; a repo that only has these keeps using them. */
+export const OLD_CONFIG_FILE = "verify.yaml";
+const OWN_DIRS = [".verilizer/", ".verify/"];
+
+/** The repo's config file: verilizer.yaml, else an existing verify.yaml, else verilizer.yaml (to create). */
+export function configFileIn(root: string): string {
+  return !existsSync(join(root, CONFIG_FILE)) && existsSync(join(root, OLD_CONFIG_FILE)) ? OLD_CONFIG_FILE : CONFIG_FILE;
+}
 const SECRET_VALUE = /AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}|\bsk_(live|test)_[A-Za-z0-9]{10,}|\bxox[abpr]-[A-Za-z0-9-]{10,}/;
 const SECRET_ASSIGN = /^\s*(?:ENV\s+|ARG\s+)?[A-Z_]*(PASSWORD|SECRET|TOKEN|API_?KEY)[A-Z_]*\s*[= ]\s*["']?(?!\$)[^\s"'$]{4,}/m;
 
@@ -20,13 +28,14 @@ function repoRoot(repo: string): string {
   return root;
 }
 
-/** Writes verify.yaml and the .verify/ files it references. Refuses anything else. */
+/** Writes verilizer.yaml and the .verilizer/ files it references. Refuses anything else. */
 export function writeConfig(repo: string, config: Obj | string, files: ExtraFile[] = [], overwrite = false): WriteResult {
   const root = repoRoot(repo);
   const cfg: Obj = typeof config === "string" ? (parseDocument(config).toJS() as Obj) : config;
   const errors: string[] = [];
-  if (existsSync(join(root, CONFIG_FILE)) && !overwrite) {
-    errors.push(`${CONFIG_FILE} already exists. Pass overwrite: true to replace it (saved presets in it would be lost unless you include them).`);
+  const file = configFileIn(root);
+  if (existsSync(join(root, file)) && !overwrite) {
+    errors.push(`${file} already exists. Pass overwrite: true to replace it (saved presets in it would be lost unless you include them).`);
   }
   const referenced = new Set<string>();
   const services = (cfg.services && typeof cfg.services === "object" ? cfg.services : {}) as Record<string, Obj>;
@@ -37,9 +46,9 @@ export function writeConfig(repo: string, config: Obj | string, files: ExtraFile
   const pending = new Set<string>();
   for (const f of files) {
     const p = f.path.replace(/^\.\//, "");
-    if (!p.startsWith(".verify/") || p.split("/").includes("..")) { errors.push(`File "${f.path}" is outside .verify/. Only verify.yaml and files under .verify/ may be written.`); continue; }
+    if (!OWN_DIRS.some((d) => p.startsWith(d)) || p.split("/").includes("..")) { errors.push(`File "${f.path}" is outside .verilizer/. Only verilizer.yaml and files under .verilizer/ may be written.`); continue; }
     const isScenario = scenariosDir && p.startsWith(scenariosDir + "/");
-    if (!referenced.has(p) && !isScenario) { errors.push(`File "${p}" is not referenced by verify.yaml (as a service build, a resource seed, or under the scenarios folder), so it would be clutter.`); continue; }
+    if (!referenced.has(p) && !isScenario) { errors.push(`File "${p}" is not referenced by verilizer.yaml (as a service build, a resource seed, or under the scenarios folder), so it would be clutter.`); continue; }
     if (/dockerfile/i.test(p)) {
       const owner = Object.entries(services).find(([, s]) => s?.build === p);
       const own = owner && typeof owner[1].path === "string" ? ["Dockerfile", `${owner[0]}.Dockerfile`].map((n) => join(root, owner[1].path as string, n)).find(existsSync) : undefined;
@@ -58,8 +67,8 @@ export function writeConfig(repo: string, config: Obj | string, files: ExtraFile
   if (errors.length) return { ok: false, errors, warnings: v.warnings, written: [] };
 
   const written: string[] = [];
-  writeFileSync(join(root, CONFIG_FILE), typeof config === "string" ? config : stringify(cfg, { lineWidth: 0 }));
-  written.push(CONFIG_FILE);
+  writeFileSync(join(root, file), typeof config === "string" ? config : stringify(cfg, { lineWidth: 0 }));
+  written.push(file);
   for (const f of files) {
     const p = f.path.replace(/^\.\//, "");
     mkdirSync(dirname(join(root, p)), { recursive: true });
@@ -70,7 +79,8 @@ export function writeConfig(repo: string, config: Obj | string, files: ExtraFile
 }
 
 export function readConfigText(repo: string): string {
-  const p = join(repoRoot(repo), CONFIG_FILE);
+  const root = repoRoot(repo);
+  const p = join(root, configFileIn(root));
   if (!existsSync(p)) throw new Error(`There is no ${CONFIG_FILE} in ${resolve(repo)} yet. Run analyze_repo, then write_config.`);
   return readFileSync(p, "utf8");
 }
@@ -94,13 +104,13 @@ export function validateRepoConfig(repo: string, yamlText?: string): ValidationR
 
 export interface Preset { name: string; headers?: Record<string, string>; body?: unknown }
 
-/** Adds or replaces a preset (by name) on an entry point in verify.yaml, keeping comments and layout. */
+/** Adds or replaces a preset (by name) on an entry point in verilizer.yaml, keeping comments and layout. */
 export function savePreset(repo: string, entrypoint: string, preset: Preset): WriteResult {
   const root = repoRoot(repo);
   const doc = parseDocument(readConfigText(root));
   const eps = doc.get("entrypoints") as { items?: Array<{ get(k: string): unknown; set(k: string, v: unknown): void }> } | undefined;
   const ep = eps?.items?.find((e) => e.get("id") === entrypoint);
-  if (!ep) return { ok: false, errors: [`Entry point "${entrypoint}" is not in verify.yaml. Add it with write_config first.`], warnings: [], written: [] };
+  if (!ep) return { ok: false, errors: [`Entry point "${entrypoint}" is not in verilizer.yaml. Add it with write_config first.`], warnings: [], written: [] };
   const current = ((doc.toJS() as Obj).entrypoints as Obj[]).find((e) => e.id === entrypoint)!;
   const presets = (Array.isArray(current.presets) ? current.presets : []) as Preset[];
   const clean: Preset = { name: preset.name, headers: preset.headers ?? {}, body: preset.body ?? null };
@@ -110,13 +120,14 @@ export function savePreset(repo: string, entrypoint: string, preset: Preset): Wr
   const text = doc.toString({ lineWidth: 0 });
   const v = validateConfigText(text, root);
   if (!v.ok) return { ...v, written: [] };
-  writeFileSync(join(root, CONFIG_FILE), text);
-  return { ...v, written: [CONFIG_FILE] };
+  const file = configFileIn(root);
+  writeFileSync(join(root, file), text);
+  return { ...v, written: [file] };
 }
 
 export interface Scenario { name: string; steps: Array<{ entrypoint: string; preset?: string; body?: unknown; expect?: Obj }> }
 
-/** Writes .verify/scenarios/<name>.yaml (adding `scenarios:` to verify.yaml if it is missing). */
+/** Writes .verilizer/scenarios/<name>.yaml (adding `scenarios:` to verilizer.yaml if it is missing). */
 export function saveScenario(repo: string, scenario: Scenario): WriteResult {
   const root = repoRoot(repo);
   const doc = parseDocument(readConfigText(root));
@@ -126,10 +137,11 @@ export function saveScenario(repo: string, scenario: Scenario): WriteResult {
   const written: string[] = [];
   let dir = typeof cfg.scenarios === "string" ? cfg.scenarios.replace(/\/+$/, "") : undefined;
   if (!dir) {
-    dir = ".verify/scenarios";
+    const file = configFileIn(root);
+    dir = file === OLD_CONFIG_FILE ? ".verify/scenarios" : ".verilizer/scenarios";
     doc.set("scenarios", dir);
-    writeFileSync(join(root, CONFIG_FILE), doc.toString({ lineWidth: 0 }));
-    written.push(CONFIG_FILE);
+    writeFileSync(join(root, file), doc.toString({ lineWidth: 0 }));
+    written.push(file);
   }
   const rel = `${dir}/${scenario.name}.yaml`;
   mkdirSync(join(root, dir), { recursive: true });

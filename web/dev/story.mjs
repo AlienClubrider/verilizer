@@ -22,7 +22,7 @@ export const BRANCHES = [
     services: [],
     resources: [{ name: "db.orders", type: "postgres" }],
     entrypoints: [],
-    fails: "Postgres 16 didn't become healthy in 60 s: the seed file .verify/seed/orders.sql uses a function Postgres 16 removed.",
+    fails: "Postgres 16 didn't become healthy in 60 s: the seed file .verilizer/seed/orders.sql uses a function Postgres 16 removed.",
   },
   { name: "main", default: true, changed: 0, ...FULL, entrypoints: ["refund", "create", "get", "sqs", "sns"] },
 ];
@@ -203,7 +203,7 @@ export const SCRIPTS = {
   async sqs(t, req) {
     const body = req.body || {};
     const mid = uuid();
-    t.queue("queue.orders-queue", mid, "arrived", body, { ...req.headers, SentBy: "verify (you)", ApproximateReceiveCount: 0 });
+    t.queue("queue.orders-queue", mid, "arrived", body, { ...req.headers, SentBy: "verilizer (you)", ApproximateReceiveCount: 0 });
     t.respond(undefined);
     await t.wait(700);
     t.queue("queue.orders-queue", mid, "received", undefined, { ReceivedBy: "refund-worker", ApproximateReceiveCount: 1 });
@@ -223,7 +223,7 @@ export const SCRIPTS = {
 
   async sns(t, req) {
     const body = req.body || {};
-    t.queue("topic.order-events", uuid(), "arrived", body, { ...req.headers, PublishedBy: "verify (you)", Delivered: "2 of 2" });
+    t.queue("topic.order-events", uuid(), "arrived", body, { ...req.headers, PublishedBy: "verilizer (you)", Delivered: "2 of 2" });
     t.respond(undefined);
     await t.wait(900);
   },

@@ -1,4 +1,4 @@
-# web/ (the Verify screen)
+# web/ (the Verilizer screen)
 
 Static files in `public/` that the server serves at `/`. There's no build step: plain ES modules, Geist fonts bundled.
 It talks only to the HTTP API and SSE events in `docs/CONTRACT.md`.
