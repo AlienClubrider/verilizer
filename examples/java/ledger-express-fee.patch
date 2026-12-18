@@ -1,0 +1,88 @@
+diff -ruN a/common/money/src/main/java/com/example/ledger/money/FeeSchedule.java b/common/money/src/main/java/com/example/ledger/money/FeeSchedule.java
+--- a/common/money/src/main/java/com/example/ledger/money/FeeSchedule.java
++++ b/common/money/src/main/java/com/example/ledger/money/FeeSchedule.java
+@@ -1,17 +1,26 @@
+ package com.example.ledger.money;
+ 
+-/** What a payment costs: a percentage of the amount plus a fixed part. */
++/** What a payment costs: a percentage of the amount plus a fixed part, more for express, never above the cap. */
+ public class FeeSchedule {
+   private final int basisPoints;
+   private final long fixedCents;
++  private final long capCents;
+ 
+-  public FeeSchedule(int basisPoints, long fixedCents) {
++  public FeeSchedule(int basisPoints, long fixedCents, long capCents) {
+     this.basisPoints = basisPoints;
+     this.fixedCents = fixedCents;
++    this.capCents = capCents;
+   }
+ 
+-  public Money feeFor(Money amount) {
++  public Money feeFor(Money amount, boolean express) {
+     long percent = Math.round(amount.cents() * basisPoints / 10_000.0);
+-    return new Money(percent + fixedCents, amount.currency());
++    long fee = percent + fixedCents;
++    if (express) {
++      fee = fee * 2;
++    }
++    if (fee > capCents) {
++      fee = capCents;
++    }
++    return new Money(fee, amount.currency());
+   }
+ }
+diff -ruN a/services/payments/src/main/java/com/example/ledger/payments/PaymentsServer.java b/services/payments/src/main/java/com/example/ledger/payments/PaymentsServer.java
+--- a/services/payments/src/main/java/com/example/ledger/payments/PaymentsServer.java
++++ b/services/payments/src/main/java/com/example/ledger/payments/PaymentsServer.java
+@@ -11,20 +11,20 @@
+ import java.util.HashMap;
+ import java.util.Map;
+ 
+-/** Plain JDK HTTP server: GET /health, GET /quote?amount=1000&currency=EUR. */
++/** Plain JDK HTTP server: GET /health, GET /quote?amount=1000&currency=EUR&express=true. */
+ public final class PaymentsServer {
+   private PaymentsServer() {}
+ 
+   public static void main(String[] args) throws IOException {
+     int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
+-    QuoteService quotes = new QuoteService(new FeeSchedule(150, 25));
++    QuoteService quotes = new QuoteService(new FeeSchedule(150, 25, 5_000));
+     HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+     server.createContext("/health", ex -> send(ex, 200, "{\"ok\":true}"));
+     server.createContext("/quote", ex -> {
+       Map<String, String> q = query(ex);
+       try {
+         long amount = Long.parseLong(q.getOrDefault("amount", ""));
+-        send(ex, 200, quotes.quote(amount, q.getOrDefault("currency", "EUR")).toJson());
++        send(ex, 200, quotes.quote(amount, q.getOrDefault("currency", "EUR"), "true".equals(q.get("express"))).toJson());
+       } catch (IllegalArgumentException e) {
+         send(ex, 400, "{\"error\":\"" + e.getMessage().replace("\"", "'") + "\"}");
+       }
+diff -ruN a/services/payments/src/main/java/com/example/ledger/payments/QuoteService.java b/services/payments/src/main/java/com/example/ledger/payments/QuoteService.java
+--- a/services/payments/src/main/java/com/example/ledger/payments/QuoteService.java
++++ b/services/payments/src/main/java/com/example/ledger/payments/QuoteService.java
+@@ -11,9 +11,9 @@
+     this.fees = fees;
+   }
+ 
+-  public Quote quote(long amountCents, String currency) {
++  public Quote quote(long amountCents, String currency, boolean express) {
+     Money amount = new Money(amountCents, currency);
+-    Money fee = fees.feeFor(amount);
++    Money fee = fees.feeFor(amount, express);
+     return new Quote(amount, fee, amount.plus(fee));
+   }
+ 
+diff -ruN a/services/payments/src/test/java/com/example/ledger/payments/QuoteServiceTest.java b/services/payments/src/test/java/com/example/ledger/payments/QuoteServiceTest.java
+--- a/services/payments/src/test/java/com/example/ledger/payments/QuoteServiceTest.java
++++ b/services/payments/src/test/java/com/example/ledger/payments/QuoteServiceTest.java
+@@ -8,7 +8,7 @@
+ class QuoteServiceTest {
+   @Test
+   void addsPercentAndFixedFee() {
+-    QuoteService.Quote q = new QuoteService(new FeeSchedule(150, 25)).quote(10_000, "EUR");
++    QuoteService.Quote q = new QuoteService(new FeeSchedule(150, 25, 5_000)).quote(10_000, "EUR", false);
+     assertEquals(175, q.fee().cents());
+     assertEquals(10_175, q.total().cents());
+   }

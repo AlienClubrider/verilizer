@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Verify</title>
+<script>
+// Set the theme before first paint so there is no flash.
+(function(){var t=null;try{t=localStorage.getItem("verify-theme")}catch(e){}var q=new URLSearchParams(location.search).get("theme");if(q)t=q;
+document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})();
+</script>
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-branch" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="word">verify <small>working title</small></div>
+  <nav class="nav" aria-label="Pages">
+    <button data-page="run" aria-current="page"><svg class="i"><use href="#i-activity"/></svg>Run</button>
+    <button data-page="wiz"><svg class="i"><use href="#i-flow"/></svg>Wizualizer</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="branch">
+    <button class="branch-btn" id="branchBtn" aria-haspopup="dialog" aria-expanded="false">
+      <svg class="i"><use href="#i-branch"/></svg>
+      <span class="repo" id="repoName"></span>
+      <span class="name" id="branchName">Loading…</span>
+      <span class="env" id="branchEnv"></span>
+      <svg class="i" style="color:var(--text-3)"><use href="#i-down"/></svg>
+    </button>
+    <div class="pop" id="branchPop" role="dialog" aria-label="Repository and branch">
+      <div id="repoList"></div>
+      <h4>Each branch runs its own environment</h4>
+      <div id="branchList" role="listbox" aria-label="Branch"></div>
+      <div class="pop-foot" id="envFoot"></div>
+    </div>
+  </div>
+  <button class="iconbtn" id="themeBtn" aria-label="Switch theme"><svg class="i"><use href="#i-moon"/></svg></button>
+</header>
+
+<div id="pageRun" class="run">
+  <aside class="side">
+    <div class="sec-h"><h2>Send a request</h2><span id="presetCount"></span></div>
+    <div class="presets" id="presets"></div>
+    <div class="editor" id="editor" hidden>
+      <div class="target">
+        <span class="kind" id="edKind" style="padding:0 7px"></span>
+        <input id="edTarget" aria-label="Target" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="etabs" role="tablist">
+        <button role="tab" aria-selected="true" data-et="body">Body</button>
+        <button role="tab" aria-selected="false" data-et="hdr" id="hdrTab">Headers</button>
+        <span class="sp"></span>
+        <button class="reset" id="saveBtn" title="Save these changes into the preset" hidden><svg class="i" style="width:14px;height:14px"><use href="#i-save"/></svg>Save</button>
+        <button class="reset" id="resetBtn" title="Restore the preset"><svg class="i" style="width:14px;height:14px"><use href="#i-reset"/></svg>Reset</button>
+      </div>
+      <textarea class="body" id="edBody" spellcheck="false" aria-label="Message body"></textarea>
+      <div class="hdrs" id="edHdrs" hidden></div>
+      <div class="err" id="edErr" role="alert"></div>
+      <div class="src" id="edSrcRow"><svg class="i" style="width:14px;height:14px"><use href="#i-file"/></svg><span id="edSrc"></span></div>
+    </div>
+    <div class="sendrow" id="sendRow" hidden><button class="send" id="sendBtn"><svg class="i"><use href="#i-send"/></svg><span id="sendLabel">Send</span><kbd>⌘↵</kbd></button></div>
+    <div class="resp" id="resp" aria-live="polite">
+      <div class="resp-h"><span class="code" id="respCode"></span><span class="mono" style="color:var(--text-3)" id="respMs"></span></div>
+      <pre id="respBody"></pre>
+    </div>
+    <div class="sec-h scn-h"><h2>Saved scenarios</h2><span id="scnCount"></span></div>
+    <div class="scns" id="scns"></div>
+  </aside>
+
+  <main class="main">
+    <section class="path" aria-live="polite">
+      <div class="path-h">
+        <h2 id="pathTitle">Run path</h2>
+        <span class="status" id="status"><span class="dot off"></span>Loading…</span>
+        <span class="path-act" id="pathAct"></span>
+        <div class="runs">
+          <button class="ghost sm" id="runsBtn" aria-haspopup="listbox" aria-expanded="false"><svg class="i"><use href="#i-history"/></svg>History</button>
+          <div class="pop" id="runsPop" role="listbox" aria-label="Earlier runs"></div>
+        </div>
+      </div>
+      <div class="steps" id="steps"><span class="empty">The route your request takes through the services shows up here.</span></div>
+    </section>
+    <div class="stabs" id="stabs" role="tablist" aria-label="Services"></div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<div id="pageWiz" class="wiz" hidden>
+  <div class="wiz-h">
+    <h1>Wizualizer</h1>
+    <p>Tests an agent wrote for this branch's changes, recorded by Wizualizer and shown in its own view. They are never added to the branch.</p>
+  </div>
+  <div class="wiz-grid">
+    <section class="wlist" id="wizList" aria-label="Wizualizer runs" hidden>
+      <div class="sec-h"><h2>Runs</h2><span id="wizCount"></span></div>
+      <div class="wruns" id="wizRuns" role="listbox" aria-label="Runs for this branch"></div>
+    </section>
+    <div class="frame">
+      <div class="frame-bar"><svg class="i"><use href="#i-branch"/></svg><span class="mono" id="wizBranch"></span><span id="wizSum"></span></div>
+      <div class="wtests" id="wizTests" role="tablist" aria-label="Tests in this run" hidden></div>
+      <div class="frame-body" id="wizBody"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="tabbar" aria-label="Pages">
+  <button data-page="run" aria-current="page"><svg class="i"><use href="#i-activity"/></svg>Run</button>
+  <button data-page="wiz"><svg class="i"><use href="#i-flow"/></svg>Wizualizer</button>
+</nav>
+</body>
+</html>

@@ -1,0 +1,81 @@
+diff -ruN a/src/main/java/com/example/rates/Converter.java b/src/main/java/com/example/rates/Converter.java
+--- a/src/main/java/com/example/rates/Converter.java
++++ b/src/main/java/com/example/rates/Converter.java
+@@ -1,8 +1,9 @@
+ package com.example.rates;
+ 
++import java.time.DayOfWeek;
+ import java.util.Map;
+ 
+-/** Converts amounts with mid-market rates (per 1 EUR) plus a spread. */
++/** Converts amounts with mid-market rates (per 1 EUR) plus a spread, wider on weekends when markets are closed. */
+ public class Converter {
+   private final Map<String, Double> perEuro;
+   private final double spread;
+@@ -12,13 +13,26 @@
+     this.spread = spread;
+   }
+ 
+-  public long convert(Conversion c) {
++  static final double WEEKEND_SPREAD = 0.002;
++  static final int MAX_FORWARD_DAYS = 365;
++
++  public long convert(Conversion c, DayOfWeek day) {
++    double base = isWeekend(day) ? spread + WEEKEND_SPREAD : spread;
+     return switch (c) {
+-      case Conversion.Spot(String from, String to, long cents) -> apply(from, to, cents, spread);
+-      case Conversion.Forward(String from, String to, long cents, int days) -> apply(from, to, cents, spread + days * 0.0001);
++      case Conversion.Spot(String from, String to, long cents) -> apply(from, to, cents, base);
++      case Conversion.Forward(String from, String to, long cents, int days) -> {
++        if (days > MAX_FORWARD_DAYS) {
++          throw new IllegalArgumentException("forwards are limited to " + MAX_FORWARD_DAYS + " days");
++        }
++        yield apply(from, to, cents, base + days * 0.0001);
++      }
+     };
+   }
+ 
++  static boolean isWeekend(DayOfWeek day) {
++    return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
++  }
++
+   private long apply(String from, String to, long cents, double margin) {
+     double rate = rate(to) / rate(from);
+     return Math.round(cents * rate * (1 - margin));
+diff -ruN a/src/main/java/com/example/rates/RatesApp.java b/src/main/java/com/example/rates/RatesApp.java
+--- a/src/main/java/com/example/rates/RatesApp.java
++++ b/src/main/java/com/example/rates/RatesApp.java
+@@ -1,5 +1,6 @@
+ package com.example.rates;
+ 
++import java.time.LocalDate;
+ import java.util.Map;
+ 
+ /** Prints a conversion: RatesApp EUR USD 10000 [days]. */
+@@ -12,6 +13,6 @@
+     String to = args.length > 1 ? args[1] : "USD";
+     long cents = args.length > 2 ? Long.parseLong(args[2]) : 10_000;
+     Conversion c = args.length > 3 ? new Conversion.Forward(from, to, cents, Integer.parseInt(args[3])) : new Conversion.Spot(from, to, cents);
+-    System.out.println(converter.convert(c));
++    System.out.println(converter.convert(c, LocalDate.now().getDayOfWeek()));
+   }
+ }
+diff -ruN a/src/test/java/com/example/rates/ConverterTest.java b/src/test/java/com/example/rates/ConverterTest.java
+--- a/src/test/java/com/example/rates/ConverterTest.java
++++ b/src/test/java/com/example/rates/ConverterTest.java
+@@ -2,6 +2,7 @@
+ 
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ 
++import java.time.DayOfWeek;
+ import java.util.Map;
+ import org.junit.jupiter.api.Test;
+ 
+@@ -9,6 +10,6 @@
+   @Test
+   void spotUsesTheSpread() {
+     Converter c = new Converter(Map.of("EUR", 1.0, "USD", 1.10), 0.01);
+-    assertEquals(10_890, c.convert(new Conversion.Spot("EUR", "USD", 10_000)));
++    assertEquals(10_890, c.convert(new Conversion.Spot("EUR", "USD", 10_000), DayOfWeek.MONDAY));
+   }
+ }

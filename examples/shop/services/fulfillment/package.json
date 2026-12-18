@@ -1,0 +1,10 @@
+{
+  "name": "shop-fulfillment",
+  "private": true,
+  "type": "module",
+  "main": "worker.js",
+  "dependencies": {
+    "@aws-sdk/client-sqs": "3.1193.0",
+    "pg": "8.23.1"
+  }
+}

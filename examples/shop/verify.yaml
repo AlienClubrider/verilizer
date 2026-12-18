@@ -1,0 +1,54 @@
+version: 1
+services:
+  orders-api:
+    path: services/orders
+    dockerfile: services/orders/Dockerfile
+    port: 8080
+    health: /health
+    env:
+      DB_URL: "${db.orders.url}"
+      ORDER_TOPIC_ARN: "${topic.order-placed.arn}"
+    needs: [db.orders, topic.order-placed]
+    watch: ["services/orders/**"]
+  fulfillment:
+    path: services/fulfillment
+    build: .verify/fulfillment.Dockerfile
+    env:
+      DB_URL: "${db.orders.url}"
+      QUEUE_URL: "${queue.order-events.url}"
+    needs: [db.orders, queue.order-events]
+    watch: ["services/fulfillment/**"]
+resources:
+  db.orders:          { type: postgres, seed: .verify/seed/orders.sql }
+  queue.order-events: { type: sqs }
+  topic.order-placed: { type: sns, subscribers: [queue.order-events] }
+stubs:
+  payments:
+    env: PAYMENTS_URL
+    routes:
+      - { match: "POST /charge", status: 200, body: { ok: true, chargeId: "ch_test_1" } }
+entrypoints:
+  - id: create-order
+    kind: http
+    service: orders-api
+    method: POST
+    path: /orders
+    presets:
+      - { name: Simple order, headers: {}, body: { sku: A1, qty: 2 } }
+  - id: get-order
+    kind: http
+    service: orders-api
+    method: GET
+    path: /orders/1
+    presets: [{ name: First order }]
+  - id: order-event
+    kind: sqs
+    queue: queue.order-events
+    presets:
+      - { name: Ship order 2, body: { orderId: 2, sku: TEE-2 } }
+  - id: order-placed
+    kind: sns
+    topic: topic.order-placed
+    presets:
+      - { name: Order 2 placed, body: { orderId: 2, sku: TEE-2, qty: 3 } }
+scenarios: .verify/scenarios

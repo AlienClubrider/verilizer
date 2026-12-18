@@ -1,0 +1,5 @@
+flask
+gunicorn
+pymysql
+boto3
+requests

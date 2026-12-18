@@ -1,0 +1,47 @@
+# Verify server
+
+Runs one branch of a repo as an environment: its own git worktree, the services the branch touches (built from
+the repo's Dockerfiles), and every resource (Postgres, SQS, SNS, S3) from [floci](https://floci.io). HTTP API and
+live events as in `docs/CONTRACT.md`; serves `web/` at `/` when it has a build.
+
+## Run
+
+Needs Node 22+, git and Docker.
+
+```sh
+cd server && npm install && npm run build
+npm start                       # http://127.0.0.1:8895
+```
+
+Try it with the sample repo (branches `main` and `feature/gift-note`):
+
+```sh
+../examples/make-shop-repo.sh /tmp/shop
+curl -XPOST localhost:8895/api/repos -d '{"path":"/tmp/shop"}'
+curl -XPOST localhost:8895/api/envs  -d '{"repo":"shop","branch":"main"}'
+curl -N localhost:8895/api/envs/shop--main/events
+```
+
+## Settings (environment variables)
+
+- `VERIFY_PORT` (8895), `VERIFY_HOST` (127.0.0.1)
+- `VERIFY_HOME` (`~/.verify`): repo list and env worktrees
+- `VERIFY_FLOCI_IMAGE` (`floci/floci:2.7.0`), `VERIFY_EDGE_IMAGE` (`node:22-alpine`)
+- `VERIFY_BUILDER`: build with this buildx builder instead of `docker build`
+- `VERIFY_WIZ`: the Wizualizer command (default: `wiz` on the PATH, else `~/.local/bin/wiz`). Runs and temporary tests live in `VERIFY_HOME/wizualizer/`.
+- `VERIFY_MISE`: the mise command that provides the JDK and Maven/Gradle for Java Wizualizer runs (default: `mise` on the PATH, else `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`). See `docs/java.md`.
+- `${secret.NAME}` in verify.yaml is read from the server's own environment.
+
+`VERIFY_APPARMOR_SHIM=1` is a dev shim, only for hosts that cannot load AppArmor profiles (an unprivileged LXC,
+like the homelab box). It starts containers with `apparmor=unconfined`, gives floci a private socket (mode 0600)
+that adds that option to the containers floci starts, and builds with a BuildKit container. Off by default; Macs
+and normal Linux never need it.
+
+## Test
+
+```sh
+npm test               # unit + thin API tests, no Docker
+npm run test:e2e       # real Docker + floci with examples/shop (add VERIFY_APPARMOR_SHIM=1 on the homelab box)
+```
+
+Stopping the server (Ctrl-C) removes every env's containers, networks, volumes and worktrees.

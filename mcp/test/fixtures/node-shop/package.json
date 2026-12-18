@@ -1,0 +1,5 @@
+{
+  "name": "node-shop",
+  "private": true,
+  "workspaces": ["services/*"]
+}

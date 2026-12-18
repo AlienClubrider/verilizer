@@ -1,0 +1,2 @@
+# Fake AWS key (AKIA + the alphabet) in a test that checks write_config refuses secrets; not a real credential.
+72badd034bff919621a48bbe7bf4cfbdcdc0d76a:mcp/test/config.test.ts:aws-access-token:68

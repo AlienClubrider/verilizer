@@ -1,0 +1,14 @@
+{
+  "name": "verify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Run a repo's services for one branch in containers on floci, and watch logs, rows and queue messages live",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm ci --prefix server --no-audit --no-fund && npm ci --prefix mcp --no-audit --no-fund && npm run build",
+    "build": "npm run build --prefix server && npm run build --prefix mcp && npm run build --prefix web",
+    "start": "node server/dist/src/main.js",
+    "test": "npm test --prefix server && npm test --prefix mcp && npm ci --prefix web --no-audit --no-fund && npm run typecheck --prefix web && npm test --prefix web"
+  }
+}

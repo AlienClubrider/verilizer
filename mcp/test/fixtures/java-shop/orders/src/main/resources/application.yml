@@ -1,0 +1,12 @@
+server:
+  port: 8081
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER:orders}
+    password: ${DB_PASSWORD}
+app:
+  queues:
+    orderEvents: ${ORDER_EVENTS_QUEUE_URL}
+payments:
+  url: ${PAYMENTS_URL:https://payments.example.com}

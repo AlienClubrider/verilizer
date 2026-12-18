@@ -1,0 +1,10 @@
+{
+  "name": "shop-orders",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "dependencies": {
+    "@aws-sdk/client-sns": "3.1193.0",
+    "pg": "8.23.1"
+  }
+}

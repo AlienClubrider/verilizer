@@ -1,0 +1,20 @@
+--- a/services/orders/server.js
++++ b/services/orders/server.js
+@@ -11,6 +11,7 @@
+   await db.query(`CREATE TABLE IF NOT EXISTS orders (
+     id serial PRIMARY KEY, sku text NOT NULL, qty int NOT NULL, status text NOT NULL DEFAULT 'new',
+     created_at timestamptz NOT NULL DEFAULT now())`);
++  await db.query('ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_note text');
+ }
+ 
+ async function charge(order) {
+@@ -25,7 +26,8 @@
+   if (typeof input?.sku !== 'string' || !Number.isInteger(input?.qty) || input.qty < 1) return [400, { error: 'sku (text) and qty (whole number) are required' }];
+   const paid = await charge(input);
+   if (!paid) { log('warn', 'payment declined', { sku: input.sku }); return [402, { error: 'payment declined' }]; }
+-  const { rows } = await db.query('INSERT INTO orders (sku, qty, status) VALUES ($1, $2, $3) RETURNING *', [input.sku, input.qty, 'paid']);
++  const giftNote = typeof input.giftNote === 'string' ? input.giftNote.slice(0, 200) : null;
++  const { rows } = await db.query('INSERT INTO orders (sku, qty, status, gift_note) VALUES ($1, $2, $3, $4) RETURNING *', [input.sku, input.qty, 'paid', giftNote]);
+   const order = rows[0];
+   await sns.send(new PublishCommand({ TopicArn: process.env.ORDER_TOPIC_ARN, Message: JSON.stringify({ orderId: order.id, sku: order.sku, qty: order.qty }) }));
+   log('info', 'order placed', { orderId: order.id, sku: order.sku, qty: order.qty });

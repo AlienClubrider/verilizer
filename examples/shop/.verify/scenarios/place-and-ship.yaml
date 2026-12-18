@@ -1,0 +1,12 @@
+steps:
+  - entrypoint: create-order
+    preset: Simple order
+    expect:
+      status: 201
+      db:
+        - { resource: db.orders, table: orders, where: { sku: A1 }, count: 1 }
+        - { resource: db.orders, table: shipments, where: { order_id: 3 }, count: 1 }
+      queue:
+        - { resource: queue.order-events, state: deleted, count: 1 }
+      logs:
+        - { service: fulfillment, contains: shipped order }
