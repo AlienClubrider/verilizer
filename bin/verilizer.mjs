@@ -58,9 +58,10 @@ function needBuild() {
 async function start() {
   needBuild();
   if (await running()) { say(`Verilizer is already running at ${URL_}`); return; }
-  const child = spawn(process.execPath, [SERVER], { stdio: "inherit", env, cwd: APP });
-  // The terminal sends Ctrl-C to the server too; it removes its environments and exits, then so do we.
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { if (sig !== "SIGINT") child.kill("SIGTERM"); });
+  // Its own process group, so each Ctrl-C reaches the server once, through us: the first removes its environments
+  // and exits, a second one forces it.
+  const child = spawn(process.execPath, [SERVER], { stdio: "inherit", env, cwd: APP, detached: true });
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => child.kill(sig === "SIGINT" ? "SIGINT" : "SIGTERM"));
   child.on("exit", (code) => process.exit(code ?? 0));
 }
 
