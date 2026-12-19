@@ -18,7 +18,7 @@ for d in /usr/sbin /usr/bin /sbin /bin; do
   for f in "$d"/*; do
     n=$(basename "$f")
     if printf '%s\n' "$n" | grep -Eqx "$block"; then continue; fi
-    [ -e "$dir/$n" ] || ln -s "$f" "$dir/$n"
+    [ -e "$dir/$n" ] || [ -L "$dir/$n" ] || ln -s "$f" "$dir/$n"
   done
 done
 echo "$dir: $(ls "$dir" | wc -l | tr -d ' ') commands; hidden: node npm mise java mvn gradle python$([ "$git" = yes ] || echo ' git')"
