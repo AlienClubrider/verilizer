@@ -7,9 +7,10 @@ import { Docker } from './adapters/docker.js';
 import { AppArmorShim } from './adapters/apparmor-shim.js';
 import { createApi } from './adapters/http/api.js';
 import { Verilizer } from './app/verilizer.js';
-import { Wizualizer } from './app/wizualizer.js';
+import { RECORDER_PYTHON, Wizualizer } from './app/wizualizer.js';
 import { WizCli, builtInRecorderDir, findPython, findWiz } from './adapters/wiz.js';
 import { Mise, findMise } from './adapters/mise.js';
+import { RecorderVenvs } from './adapters/recorder-venv.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(here, '..', '..');
@@ -90,7 +91,11 @@ export async function startServer(s: Settings) {
     secrets: (name) => process.env[name],
   }, async () => { await shim?.stop(); });
   const orphans = await verilizer.cleanupOrphans();
-  const wiz = new Wizualizer({ home: s.home, recorder: new WizCli(s.wiz, { dir: s.recorder, hostPython: s.python }), tools: new Mise(s.mise, s.home), repo: (id) => verilizer.repo(id) });
+  const tools = new Mise(s.mise, s.home);
+  const wiz = new Wizualizer({
+    home: s.home, recorder: new WizCli(s.wiz, { dir: s.recorder, hostPython: s.python }), tools, repo: (id) => verilizer.repo(id),
+    pythonEnvs: s.wiz ? undefined : new RecorderVenvs(s.home, s.python, tools, RECORDER_PYTHON),
+  });
   const server = createApi(verilizer, s.webDir, wiz);
   await new Promise<void>((resolve) => server.listen(s.port, s.host, () => resolve()));
   const stop = async () => {

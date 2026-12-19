@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import * as git from '../adapters/git.js';
 import type { WizRecorder } from '../adapters/wiz.js';
 import type { ToolProvider } from '../adapters/mise.js';
+import type { PythonEnvs } from '../adapters/recorder-venv.js';
 import { folderReader } from '../adapters/repo-files.js';
 import { describeToolchain, detectJavaToolchain, hostTools } from '../domain/java-toolchain.js';
 import {
@@ -21,6 +22,8 @@ export interface WizDeps {
   repo: (id: string) => Repo;
   /** Provides the JDK and Maven/Gradle a Java repo asks for (mise). Without it, wiz uses whatever is installed. */
   tools?: ToolProvider;
+  /** A Python with pytest for a Python project that has no .venv of its own. Without it, wiz uses this machine's. */
+  pythonEnvs?: PythonEnvs;
   /** How long one test may run under the recorder (seconds). */
   testTimeoutSec?: number;
 }
@@ -192,7 +195,17 @@ export class Wizualizer {
       }
       for (const [dir, files] of byDir) {
         const cwd = path.join(work, dir);
-        const python = files.some((f) => testLanguage(f) === 'python') ? findVenvPython(repo.path, dir) : undefined;
+        let python = files.some((f) => testLanguage(f) === 'python') ? findVenvPython(repo.path, dir) ?? null : undefined;
+        if (python === null && this.d.pythonEnvs) {
+          const p = await this.d.pythonEnvs.ensure(`${repo.path}\0${dir}`, cwd, this.stopping.signal);
+          this.throwIfStopping();
+          if ('problem' in p) {
+            for (const f of files) run.tests.push({ id: relTo(dir, f), file: f, outcome: 'error', lines: {}, message: p.problem });
+            this.save(run);
+            continue;
+          }
+          python = p.python;
+        }
         let env: Record<string, string> | undefined;
         if (files.some((f) => testLanguage(f) === 'java')) {
           const java = await this.javaEnv(work, dir, logDir);
@@ -205,7 +218,7 @@ export class Wizualizer {
           env = java.env;
           if (java.text) { (run.toolchains ??= []).push({ dir, text: java.text }); this.save(run); }
         }
-        const listed = await this.d.recorder.list(cwd, { python, env, signal: this.stopping.signal });
+        const listed = await this.d.recorder.list(cwd, { python: python ?? undefined, env, signal: this.stopping.signal });
         this.throwIfStopping();
         fs.writeFileSync(path.join(logDir, `list-${dir.replace(/[^\w.-]+/g, '_')}.log`), listed.output);
         for (const f of files) {
@@ -221,7 +234,7 @@ export class Wizualizer {
             continue;
           }
           for (const id of ids) {
-            const r = await this.d.recorder.run(cwd, id, { python, env, base: run.base, out: outDir, timeoutSec: this.d.testTimeoutSec ?? 300, signal: this.stopping.signal });
+            const r = await this.d.recorder.run(cwd, id, { python: python ?? undefined, env, base: run.base, out: outDir, timeoutSec: this.d.testTimeoutSec ?? 300, signal: this.stopping.signal });
             this.throwIfStopping();
             const slug = id.replace(/[^\w.-]+/g, '_').slice(0, 120);
             fs.writeFileSync(path.join(logDir, `${slug}.log`), r.output);

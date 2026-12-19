@@ -1,0 +1,74 @@
+# Prove the public one-line install on clean machines: Node, npm, git, mise, Java and Python hidden from the PATH
+# (Homebrew and /usr/local left out too). Then `verilizer doctor`, an MCP handshake and, on Linux (Docker is there),
+# one real run of the sample shop. Runs after each release, and by hand from the Actions tab.
+name: Install check
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release tag to install (empty = the latest)
+        required: false
+        default: ""
+permissions:
+  contents: read
+env:
+  DO_NOT_TRACK: "1"
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make a clean PATH and a throwaway HOME
+        run: |
+          sh .github/scripts/clean-path.sh "$RUNNER_TEMP/clean"
+          sh .github/scripts/clean-path.sh "$RUNNER_TEMP/clean-git" with-git
+          mkdir -p "$RUNNER_TEMP/home"
+          for c in node npm npx git mise java python3; do
+            if env -i PATH="$RUNNER_TEMP/clean" sh -c "command -v $c"; then echo "$c is still on the clean PATH"; exit 1; fi
+          done
+          echo "none of node npm npx git mise java python3 on the clean PATH"
+          # every later step runs Verilizer through this: no Node, npm or mise, git only where the server reads repos
+          printf '#!/bin/sh\nexec env -i HOME="%s" PATH="%s" SHELL=/bin/zsh LANG=C.UTF-8 DO_NOT_TRACK=1 "%s/.local/bin/verilizer" "$@"\n' \
+            "$RUNNER_TEMP/home" "$RUNNER_TEMP/clean-git" "$RUNNER_TEMP/home" > "$RUNNER_TEMP/verilizer"
+          chmod +x "$RUNNER_TEMP/verilizer"
+      - name: Install with the public one-line installer (no Node, npm or git on the PATH)
+        run: |
+          env -i HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/clean" SHELL=/bin/zsh VERILIZER_VERSION="${{ inputs.version || '' }}" \
+            sh -c 'case "$VERILIZER_VERSION" in "") unset VERILIZER_VERSION ;; esac; curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/install.sh | sh' \
+            | tee "$RUNNER_TEMP/install.log"
+          grep -q "Checksum ok." "$RUNNER_TEMP/install.log"
+          test -x "$RUNNER_TEMP/home/.local/share/verilizer/node/bin/node"
+          "$RUNNER_TEMP/verilizer" version
+      - name: verilizer doctor, with git hidden too (must not crash)
+        run: |
+          set +e
+          env -i HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/clean" "$RUNNER_TEMP/home/.local/bin/verilizer" doctor
+          code=$?
+          echo "exit $code"
+          [ "$code" -le 1 ]
+      - name: verilizer doctor
+        run: |
+          set +e
+          "$RUNNER_TEMP/verilizer" doctor | tee "$RUNNER_TEMP/doctor.log"
+          code=$?
+          set -e
+          if command -v docker >/dev/null; then
+            grep -q "^Ready." "$RUNNER_TEMP/doctor.log"
+          else
+            # no Docker on the macOS runners: doctor must say plainly it is the one thing needed, and how to get it
+            grep -q "Docker is the one thing Verilizer needs" "$RUNNER_TEMP/doctor.log"
+            grep -q "Docker Desktop, OrbStack or Colima" "$RUNNER_TEMP/doctor.log"
+          fi
+      - name: MCP handshake
+        run: |
+          /usr/bin/env python3 .github/scripts/mcp-handshake.py "$RUNNER_TEMP/verilizer"
+          "$RUNNER_TEMP/verilizer" stop
+      - name: One real run of the sample shop (Linux, Docker)
+        if: runner.os == 'Linux'
+        run: sh .github/scripts/shop-run.sh "$RUNNER_TEMP/verilizer" "$RUNNER_TEMP/work"

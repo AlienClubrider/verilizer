@@ -1,93 +1,110 @@
 #!/bin/sh
-# Install or update Verilizer (Mac or Linux; needs Node 22+, npm, git and Docker):
+# Install or update Verilizer on a Mac or Linux (Apple Silicon, Intel, x64 or arm64):
 #   curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/install.sh | sh
-# Fetches the source from GitHub, builds it in ~/.local/share/verilizer and puts a `verilizer` command on the PATH.
-# Nothing is sent anywhere: npm runs with audit, fund and update notices off.
-# Settings: VERILIZER_APP (install folder), VERILIZER_BIN (folder for the command), VERILIZER_REF (branch or tag),
-# VERILIZER_SOURCE (a local .tar.gz or folder to install instead of downloading).
+# Downloads the ready-built package for this machine from the latest GitHub release, checks its SHA-256, unpacks it in
+# ~/.local/share/verilizer and puts a `verilizer` command on the PATH. The package brings its own Node, so there is nothing
+# to build and nothing else to install; Docker is the one thing Verilizer needs. Nothing is sent anywhere.
+# Settings: VERILIZER_APP (install folder), VERILIZER_BIN (folder for the command), VERILIZER_VERSION (a release tag such
+# as v0.2.0; default the latest), VERILIZER_DOWNLOAD_URL (where the release files are, instead of GitHub).
 set -eu
 
 REPO="AlienClubrider/verilizer"
-REF="${VERILIZER_REF:-main}"
 APP="${VERILIZER_APP:-$HOME/.local/share/verilizer}"
+VERSION="${VERILIZER_VERSION:-latest}"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'verilizer install: %s\n' "$*" >&2; exit 1; }
 has() { command -v "$1" >/dev/null 2>&1; }
 
-has node || die "Node 22 or newer is needed (https://nodejs.org, or: brew install node)."
-major=$(node -p 'process.versions.node.split(".")[0]')
-[ "$major" -ge 22 ] || die "Node 22 or newer is needed; this is Node $(node -v)."
-has npm || die "npm is needed (it comes with Node)."
-has git || die "git is needed (on a Mac: xcode-select --install)."
-has tar || die "tar is needed."
-has docker || say "Note: Docker is not installed yet. Verilizer needs it to run environments (verilizer doctor says how)."
+case "$(uname -s)" in
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
+  *) die "Verilizer runs on macOS and Linux; this is $(uname -s)." ;;
+esac
+case "$(uname -m)" in
+  arm64|aarch64) arch=arm64 ;;
+  x86_64|amd64) arch=x64 ;;
+  *) die "there is no Verilizer package for $(uname -m) yet (arm64 and x64 only)." ;;
+esac
+# A Terminal running under Rosetta reports x86_64 on an Apple Silicon Mac; take the native package.
+if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
+name="verilizer-$os-$arch.tar.gz"
 
-export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false npm_config_loglevel=error
-export DO_NOT_TRACK=1 NEXT_TELEMETRY_DISABLED=1
+if [ -n "${VERILIZER_DOWNLOAD_URL:-}" ]; then base="$VERILIZER_DOWNLOAD_URL"
+elif [ "$VERSION" = latest ]; then base="https://github.com/$REPO/releases/latest/download"
+else base="https://github.com/$REPO/releases/download/$VERSION"; fi
+
+fetch() {
+  if has curl; then curl -fsSL --retry 3 -o "$2" "$1"
+  elif has wget; then wget -q -O "$2" "$1"
+  else die "curl or wget is needed to download Verilizer."; fi
+}
+sha256() {
+  if has sha256sum; then sha256sum "$1" | cut -d' ' -f1
+  elif has shasum; then shasum -a 256 "$1" | cut -d' ' -f1
+  else die "sha256sum or shasum is needed to check the download."; fi
+}
+has tar || die "tar is needed."
 
 parent=$(dirname "$APP")
 mkdir -p "$parent"
+tmp="$APP.download.$$"
 new="$APP.new.$$"
-rm -rf "$new"
-mkdir -p "$new"
-trap 'rm -rf "$new"' EXIT INT TERM
+rm -rf "$tmp" "$new"
+mkdir -p "$tmp" "$new"
+trap 'rm -rf "$tmp" "$new"' EXIT INT TERM
 
-src="${VERILIZER_SOURCE:-}"
-if [ -n "$src" ] && [ -d "$src" ]; then
-  say "Copying Verilizer from $src..."
-  (cd "$src" && tar -cf - --exclude ./node_modules --exclude '*/node_modules' --exclude ./.git .) | (cd "$new" && tar -xf -)
-elif [ -n "$src" ]; then
-  say "Unpacking Verilizer from $src..."
-  tar -xzf "$src" -C "$new" --strip-components 1
-else
-  url="https://codeload.github.com/$REPO/tar.gz/$REF"
-  say "Downloading Verilizer ($REPO@$REF)..."
-  if has curl; then curl -fsSL "$url" | tar -xzf - -C "$new" --strip-components 1
-  elif has wget; then wget -qO- "$url" | tar -xzf - -C "$new" --strip-components 1
-  else die "curl or wget is needed to download Verilizer."; fi
-fi
-[ -f "$new/bin/verilizer.mjs" ] && [ -f "$new/recorder/wizualizer/cli.py" ] || die "The download does not look like Verilizer (no bin/verilizer.mjs or recorder/)."
+say "Downloading Verilizer ($VERSION, $os-$arch)..."
+fetch "$base/$name" "$tmp/$name" || die "could not download $base/$name."
+fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS."
+want=$(grep " \*\{0,1\}$name\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)
+[ -n "$want" ] || die "SHA256SUMS has no line for $name."
+got=$(sha256 "$tmp/$name")
+[ "$want" = "$got" ] || die "the download does not match its checksum (expected $want, got $got); nothing was changed."
+say "Checksum ok."
 
-say "Building (about a minute the first time)..."
-log="$new/install.log"
-if ! (cd "$new" && npm run setup >"$log" 2>&1); then
-  tail -n 30 "$log" >&2
-  die "the build failed; the lines above say why."
-fi
-chmod +x "$new/bin/verilizer.mjs"
+tar -xzf "$tmp/$name" -C "$new" --strip-components 1
+[ -x "$new/node/bin/node" ] && [ -f "$new/bin/verilizer.mjs" ] && [ -f "$new/recorder/wizualizer/cli.py" ] \
+  || die "the package does not look like Verilizer (no node/bin/node, bin/verilizer.mjs or recorder/)."
+"$new/node/bin/node" -e "" 2>/dev/null || die "the Node inside the package does not run on this machine ($os-$arch)."
 
-# Swap the new build in; a running server keeps the files it already loaded.
-if [ -d "$APP" ]; then rm -rf "$APP.old"; mv "$APP" "$APP.old"; fi
-mv "$new" "$APP"
-rm -rf "$APP.old"
-trap - EXIT INT TERM
-
-# Where the command goes: VERILIZER_BIN, else the first of these that is on the PATH and writable.
+# Where the command goes: VERILIZER_BIN, else where the last install put it, else the first of these that is on the PATH
+# and writable.
 on_path() { case ":$PATH:" in *":$1:"*) return 0 ;; *) return 1 ;; esac; }
 bin="${VERILIZER_BIN:-}"
+if [ -z "$bin" ] && [ -s "$APP/.link" ]; then bin=$(dirname "$(cat "$APP/.link")"); fi
 if [ -z "$bin" ]; then
-  npm_bin="$(npm prefix -g 2>/dev/null)/bin"
-  for d in "$HOME/.local/bin" "$npm_bin" /opt/homebrew/bin /usr/local/bin "$HOME/bin"; do
+  for d in "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin "$HOME/bin"; do
     if on_path "$d" && [ -d "$d" ] && [ -w "$d" ]; then bin="$d"; break; fi
   done
 fi
-path_hint=""
-if [ -z "$bin" ]; then
-  bin="$HOME/.local/bin"
-  path_hint=yes
-fi
+[ -n "$bin" ] || bin="$HOME/.local/bin"
+
+# Swap the new version in; a running server keeps the files it already loaded.
+if [ -d "$APP" ]; then rm -rf "$APP.old"; mv "$APP" "$APP.old"; fi
+mv "$new" "$APP"
+rm -rf "$APP.old"
+
+# The command: a small script that runs Verilizer on the Node it brought (it replaces the link an older install made).
 mkdir -p "$bin"
-ln -sf "$APP/bin/verilizer.mjs" "$bin/verilizer"
+rm -f "$bin/verilizer"
+printf '#!/bin/sh\nexec "%s/node/bin/node" "%s/bin/verilizer.mjs" "$@"\n' "$APP" "$APP" > "$bin/verilizer"
+chmod 755 "$bin/verilizer"
 printf '%s\n' "$bin/verilizer" > "$APP/.link"
 
+version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$APP/package.json" | head -n 1)
 say ""
-say "Verilizer $(node -p "require('$APP/package.json').version") is installed: $bin/verilizer"
-if [ -n "$path_hint" ]; then
+say "Verilizer $version is installed: $bin/verilizer"
+if ! on_path "$bin"; then
   shell_rc="$HOME/.profile"
   case "${SHELL:-}" in */zsh) shell_rc="$HOME/.zshrc" ;; */bash) shell_rc="$HOME/.bashrc" ;; esac
   say "$bin is not on your PATH. Add it, then open a new terminal:"
   say "  echo 'export PATH=\"$bin:\$PATH\"' >> $shell_rc"
+fi
+if ! has docker && [ ! -x /usr/local/bin/docker ] && [ ! -x "$HOME/.docker/bin/docker" ] && [ ! -x "$HOME/.orbstack/bin/docker" ]; then
+  say ""
+  if [ "$os" = darwin ]; then say "Docker is the one thing Verilizer needs and it is not installed yet: get Docker Desktop, OrbStack or Colima, and open it once."
+  else say "Docker is the one thing Verilizer needs and it is not installed yet: https://docs.docker.com/engine/install/"; fi
 fi
 say ""
 say "Next:"

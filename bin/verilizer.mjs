@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The `verilizer` command: run the server and screen, the MCP over stdio, and look after the install.
-// Plain Node, no dependencies, so it works straight after install.sh. Nothing here phones home.
+// Plain Node, no dependencies; a release carries its own Node (node/bin/node) to run it. Nothing here phones home.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -40,7 +40,7 @@ const HELP = `Verilizer: run one branch of a repo in Docker and watch what happe
   verilizer mcp           the MCP over stdio; starts the server in the background if it is not running
   verilizer mcp install   add the MCP to Claude Code and Codex (whichever is installed)
   verilizer stop          stop a server the MCP started in the background
-  verilizer doctor        check Node, git, Docker, mise, Python and the built-in recorder
+  verilizer doctor        check Docker and the rest of what Verilizer uses
   verilizer update        install the latest version
   verilizer uninstall     remove Verilizer (add --purge to also delete ${HOME})
 
@@ -58,7 +58,7 @@ async function running() {
 
 function needBuild() {
   if (fs.existsSync(SERVER) && fs.existsSync(MCP)) return;
-  warn(`Verilizer is not built in ${APP}. Run: verilizer update (or npm run setup in that folder).`);
+  warn(`Verilizer is not complete in ${APP}. Run the install line again: curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/install.sh | sh`);
   process.exit(1);
 }
 
@@ -157,29 +157,36 @@ function mcpInstall() {
 async function doctor() {
   let bad = 0;
   const line = (ok, text, fix) => { say(`${ok ? "ok  " : "MISSING"}  ${text}${ok || !fix ? "" : `\n         ${fix}`}`); if (!ok) bad++; };
-  const opt = (ok, text, fix) => say(`${ok ? "ok  " : "--  "}  ${text}${ok ? "" : `\n         ${fix}`}`);
-  const major = Number(process.versions.node.split(".")[0]);
-  line(major >= 22, `Node ${process.versions.node} (needs 22 or newer)`, "Install Node 22+ from https://nodejs.org or with your package manager.");
-  line(!!which("git"), "git", "Install git (on a Mac: xcode-select --install).");
+  const note = (text) => say(`ok    ${text}`);
+  const mac = process.platform === "darwin";
+  const getDocker = mac ? "Install Docker Desktop, OrbStack or Colima, and open it once." : "Install Docker Engine: https://docs.docker.com/engine/install/";
   const docker = which("docker");
-  line(!!docker, "Docker command", process.platform === "darwin" ? "Install Docker Desktop (or OrbStack / Colima) and open it once." : "Install Docker Engine: https://docs.docker.com/engine/install/");
+  line(!!docker, "Docker command", getDocker);
+  let dockerOk = !!docker;
   if (docker) {
     const r = run("docker", ["info", "--format", "{{.ServerVersion}} {{.OSType}}/{{.Architecture}}"]);
     const why = (r.stderr || "").trim().split("\n")[0];
-    line(r.status === 0, r.status === 0 ? `Docker engine ${r.stdout.trim()}` : "Docker engine is not answering",
-      process.platform === "darwin" ? "Open Docker Desktop and wait until it says it is running." :
+    dockerOk = r.status === 0;
+    line(dockerOk, dockerOk ? `Docker engine ${r.stdout.trim()}` : "Docker engine is not answering",
+      mac ? "Open Docker Desktop (or OrbStack / Colima) and wait until it says it is running." :
         /permission denied/i.test(why) ? "Your user cannot use Docker: sudo usermod -aG docker $USER, then log in again." : `Start Docker (sudo systemctl start docker). ${why}`);
   }
-  line(fs.existsSync(SERVER) && fs.existsSync(MCP), `Verilizer built in ${APP}`, "Run: verilizer update");
-  opt(!!(env.VERILIZER_MISE || which("mise") || ["~/.local/bin/mise", "/opt/homebrew/bin/mise", "/usr/local/bin/mise"].some((p) => fs.existsSync(p.replace("~", os.homedir())))),
-    "mise (only for Java repos)", process.platform === "darwin" ? "brew install mise" : "curl https://mise.run | sh");
+  const bundled = path.join(APP, "node", "bin", "node");
+  if (fs.existsSync(bundled)) note(`Node ${process.versions.node} (comes with Verilizer)`);
+  else line(Number(process.versions.node.split(".")[0]) >= 22, `Node ${process.versions.node} (needs 22 or newer)`, "Install Verilizer with the install line, which brings its own Node.");
+  line(!!which("git"), "git (Verilizer reads your repos with it)", mac ? "Install it with: xcode-select --install" : "Install git with your package manager.");
+  line(fs.existsSync(SERVER) && fs.existsSync(MCP), `Verilizer installed in ${APP}`, "Run the install line again (see the README).");
   const recorder = fs.existsSync(path.join(APP, "recorder", "wizualizer", "cli.py"));
-  line(recorder, `Wizualizer recorder built in (${path.join(APP, "recorder")})`, "Run: verilizer update");
+  line(recorder, `Wizualizer recorder built in (${path.join(APP, "recorder")})`, "Run the install line again (see the README).");
+  const mise = env.VERILIZER_MISE || which("mise") || ["~/.local/bin/mise", "/opt/homebrew/bin/mise", "/usr/local/bin/mise"].map((p) => p.replace("~", os.homedir())).find((p) => fs.existsSync(p));
+  const ownMise = path.join(HOME, "tools", "mise", "bin", "mise");
+  note(mise ? `mise for Java repos: yours (${mise})` : fs.existsSync(ownMise) ? `mise for Java repos: Verilizer's own (${ownMise})`
+    : "mise for Java repos: Verilizer fetches its own the first time a Java recording needs it");
   const py = recorderPython();
-  opt(!!py, py ? `Python 3.12+ for recordings: ${py}` : "Python 3.12+ for recording Python tests (Java recordings get one from mise)",
-    process.platform === "darwin" ? "brew install python@3.13" : "Install python3.12 or newer with your package manager");
+  note(py ? `Python for recordings: ${py}` : "Python for recordings: Verilizer fetches one the first time a recording needs it");
   const up = await running();
   say(`${up ? "ok  " : "--  "}  server ${up ? `running at ${URL_}` : `not running (verilizer start, or let the MCP start it)`}`);
+  if (!dockerOk) say(`\nDocker is the one thing Verilizer needs that it cannot bring itself. ${getDocker}`);
   say(bad ? `\n${bad} thing${bad > 1 ? "s" : ""} to fix before Verilizer can run.` : "\nReady.");
   process.exitCode = bad ? 1 : 0;
 }

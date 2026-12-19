@@ -85,7 +85,7 @@ test('a Java run records with the JDK and Maven mise provides for the repo', asy
   assert.match(log, /JAVA_HOME=\/mise\/java\/temurin-17/);
 });
 
-test('without mise the run says what to install instead of using whatever JDK is around', async () => {
+test('when mise cannot be had the run says so instead of using whatever JDK is around', async () => {
   const wiz = new Wizualizer({ home: path.join(tmp, 'home'), recorder, repo: (id) => verilizer.repo(id), tools: tools(() => ({ problem: MISE_MISSING })) });
   const repo = verilizer.repo(repoId);
   const before = seen.length;
@@ -93,7 +93,7 @@ test('without mise the run says what to install instead of using whatever JDK is
   await wiz.idle();
   const done = wiz.getRun(repo.id, run.id);
   assert.equal(done.tests[0].outcome, 'error');
-  assert.match(done.tests[0].message!, /Maven 3\.9 on JDK 17 .*need mise .*curl https:\/\/mise\.run \| sh.*brew install mise/);
+  assert.match(done.tests[0].message!, /Maven 3\.9 on JDK 17 .*need mise .*fetches its own copy/);
   assert.equal(seen.length, before, 'wiz never ran');
 });
 

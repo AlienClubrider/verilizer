@@ -5,7 +5,8 @@ curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/insta
 verilizer mcp install    # or: claude mcp add verilizer -- verilizer mcp
 ```
 
-Needs Node 22+, git and Docker (Docker Desktop, OrbStack or Colima on a Mac). `verilizer doctor` says what is missing.
+Docker is the one thing it needs (Docker Desktop, OrbStack or Colima on a Mac). Verilizer brings its own Node and fetches the
+Java, Maven, Gradle and Python a recording needs by itself. `verilizer doctor` says if anything is missing.
 Then ask your agent: "Set this repo up for Verilizer and prove it works."
 
 Run one branch of a repo for real, then poke it and watch what happens.
@@ -24,17 +25,19 @@ verilizer start          # the server and screen at http://127.0.0.1:8895; Ctrl-
 verilizer mcp            # the MCP over stdio; starts the server in the background if it is not running
 verilizer mcp install    # adds the MCP to Claude Code and Codex, whichever is installed
 verilizer stop           # stops a server the MCP started
-verilizer doctor         # checks Node, git, Docker, mise, Python and the built-in recorder
-verilizer update         # installs the latest version
+verilizer doctor         # checks Docker and the rest
+verilizer update         # installs the latest release
 verilizer uninstall      # removes it (keeps ~/.verilizer; add --purge to delete that too)
 ```
 
-Codex by hand: `codex mcp add verilizer -- verilizer mcp`. The installer builds into `~/.local/share/verilizer` and links
-`verilizer` into a folder on your PATH (it says which, and how to add `~/.local/bin` if none fits).
+Codex by hand: `codex mcp add verilizer -- verilizer mcp`. The installer downloads the ready-built package for your machine
+(macOS or Linux, arm64 or x64) from the latest GitHub release, checks its SHA-256, unpacks it in `~/.local/share/verilizer`
+and puts a `verilizer` command in a folder on your PATH (it says which, and how to add `~/.local/bin` if none fits).
+Nothing is built on your machine.
 
-On a Mac it needs nothing extra: Verilizer drives Docker through the `docker` command and its current context
-(Docker Desktop, OrbStack or Colima), finds Homebrew, Docker Desktop and mise even when an agent app starts it with a
-bare PATH, and never turns on the AppArmor shim (that is only for an unprivileged Linux container, see below).
+On a Mac it needs nothing besides Docker: Verilizer drives Docker through the `docker` command and its current context
+(Docker Desktop, OrbStack or Colima), finds Docker even when an agent app starts it with a bare PATH, and never turns on the
+AppArmor shim (that is only for an unprivileged Linux container, see below). It uses the git your repos already use.
 
 Open http://127.0.0.1:8895, pick a repo and branch in the top menu (picking a branch starts its environment),
 then send a preset. Stopping the server removes every environment's containers and worktrees.
@@ -60,8 +63,8 @@ curl -XPOST localhost:8895/api/repos -d '{"path":"/tmp/shop"}'
 ## Test a branch's changes with Wizualizer
 
 The Wizualizer recorder is built into Verilizer (the installer puts it in `~/.local/share/verilizer/recorder`); there is
-nothing else to install. It runs on Python 3.12+: the repo's own `.venv` for Python tests; for Java tests the Python on your
-machine, or one mise provides by itself when you have none. Ask the agent:
+nothing else to install. Python tests run in the repo's own `.venv`; without one, Verilizer makes a virtualenv with pytest and the
+repo's `requirements*.txt` in `~/.verilizer/tools`, on your Python 3.12+ or one it fetches. Ask the agent:
 "Write temporary tests for this branch's changes and run Wizualizer." It finds the entry points that reach the changed code
 (`changed_entrypoints`), writes tests through them, and records them (`wiz_add_test`, `wiz_run`). The tests stay in Verilizer's home, never in
 the repo or the PR. The **Wizualizer** tab lists each run for the picked branch (when, which changes, passed/failed) and shows Wizualizer's
@@ -69,11 +72,10 @@ own page per test. Python (pytest) and Java (JUnit) tests.
 
 ## Java repos
 
-Maven or Gradle, wrapper or not, single or multi-module, Spring Boot or a plain main class. Install
-[mise](https://mise.jdx.dev) (`brew install mise` on a Mac, `curl https://mise.run | sh` on Linux); no JDK, Maven or
-Gradle is needed besides it. Verilizer reads the JDK and build tool versions from the repo, builds `java: {}` services in
-Docker on the matching JDK image with dependencies cached between starts, and has mise provide the same JDK for
-Wizualizer tests. How it works and what is not supported: `docs/java.md`. Two sample repos to try it:
+Maven or Gradle, wrapper or not, single or multi-module, Spring Boot or a plain main class. Nothing to install: no JDK,
+Maven or Gradle. Verilizer reads the JDK and build tool versions from the repo, builds `java: {}` services in
+Docker on the matching JDK image with dependencies cached between starts, and has [mise](https://mise.jdx.dev) provide the same JDK
+for Wizualizer tests (your mise if you have one, else its own copy in `~/.verilizer/tools`, fetched the first time). How it works and what is not supported: `docs/java.md`. Two sample repos to try it:
 `examples/make-java-repos.sh /tmp/java` (Maven multi-module on JDK 17, Gradle Kotlin DSL on JDK 21).
 
 ## A repo that already has verilizer.yaml
@@ -96,10 +98,13 @@ Export any `${secret.NAME}` values the file uses before `verilizer start`.
 - `examples/` the sample shop repo.
 - `docs/` the mock-up and `CONTRACT.md`, the agreement between the pieces.
 - `bin/verilizer.mjs` the `verilizer` command; `install.sh` the installer it runs for `verilizer update`.
+- `scripts/package.sh` builds the release packages; `.github/workflows/` releases them on a version tag and proves the
+  installer on clean macOS and Linux machines.
 
 ## Work on Verilizer itself
 
-From a clone: `npm run setup`, then `npm start` (or `node bin/verilizer.mjs start`).
+From a clone (needs Node 22+): `npm run setup`, then `npm start` (or `node bin/verilizer.mjs start`). A release: tag
+`vX.Y.Z` and push the tag; GitHub Actions builds the packages and publishes them.
 
 ## Checks
 

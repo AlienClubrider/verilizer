@@ -6,7 +6,7 @@ live events as in `docs/CONTRACT.md`; serves `web/` at `/` when it has a build.
 
 ## Run
 
-Needs Node 22+, git and Docker.
+From a clone this needs Node 22+, git and Docker (an installed Verilizer brings its own Node).
 
 ```sh
 cd server && npm install && npm run build
@@ -28,8 +28,8 @@ curl -N localhost:8895/api/envs/shop--main/events
 - `VERILIZER_HOME` (`~/.verilizer`): repo list and env worktrees
 - `VERILIZER_FLOCI_IMAGE` (`floci/floci:2.7.0`), `VERILIZER_EDGE_IMAGE` (`node:22-alpine`)
 - `VERILIZER_BUILDER`: build with this buildx builder instead of `docker build`
-- `VERILIZER_WIZ`: an outside `wiz` command to use instead of the recorder built into Verilizer (`recorder/`; never needed). `VERILIZER_PYTHON`: the Python 3.12+ the built-in recorder runs on when a repo has no `.venv` (default: the first `python3.14`…`python3` on the PATH that is 3.12+). Runs and temporary tests live in `VERILIZER_HOME/wizualizer/`.
-- `VERILIZER_MISE`: the mise command that provides the JDK and Maven/Gradle for Java Wizualizer runs (default: `mise` on the PATH, else `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`). See `docs/java.md`.
+- `VERILIZER_WIZ`: an outside `wiz` command to use instead of the recorder built into Verilizer (`recorder/`; never needed). A Python project with no `.venv` records in a virtualenv Verilizer makes for it in `VERILIZER_HOME/tools/venvs` (pytest plus its `requirements*.txt`), from `VERILIZER_PYTHON` or the first `python3.14`…`python3` on the PATH that is 3.12+, else a Python 3.13 that mise installs. Runs and temporary tests live in `VERILIZER_HOME/wizualizer/`.
+- `VERILIZER_MISE`: the mise command that provides the JDK and Maven/Gradle for Java Wizualizer runs (default: `mise` on the PATH, else `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, else Verilizer's own copy, downloaded into `VERILIZER_HOME/tools/mise` the first time). See `docs/java.md`.
 - `${secret.NAME}` in verilizer.yaml is read from the server's own environment.
 
 `VERILIZER_APPARMOR_SHIM=1` is a dev shim, only for hosts that cannot load AppArmor profiles (an unprivileged LXC,

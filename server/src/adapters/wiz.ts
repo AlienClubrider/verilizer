@@ -60,8 +60,8 @@ export function findPython(env: NodeJS.ProcessEnv = process.env, pathVar = env.P
 }
 
 export const WIZ_MISSING = 'The recorder is missing from this Verilizer install (no recorder/ folder): run `verilizer update`.';
-export const PYTHON_MISSING = 'Recording needs Python 3.12 or newer where the Verilizer server runs (Java recordings get one from ' +
-  'mise by themselves). Install one with `brew install python@3.13` (macOS) or your package manager, or point VERILIZER_PYTHON at it.';
+export const PYTHON_MISSING = 'Recording needs Python 3.12 or newer where the Verilizer server runs. Verilizer fetches one by itself ' +
+  'for Java and for Python projects without a .venv; otherwise point VERILIZER_PYTHON at one.';
 
 /** The recorder inside Verilizer, and the Python it runs on when the repo gives none. */
 export interface BuiltInRecorder {

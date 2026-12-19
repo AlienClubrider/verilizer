@@ -22,7 +22,8 @@ From the module (the folder with `pom.xml` or `build.gradle(.kts)`):
   wrapper) once, and starts the recorder with mise's `PATH` and `JAVA_HOME`. The recorder itself needs Python 3.12+; with none on
   the machine (a Mac's own `python3` is 3.9), mise installs `python@3.13` alongside the JDK. Gradle also gets the JDK as
   `org.gradle.java.installations.paths`, so toolchains need no download. Projects below 17 record on JDK 17 (the recorder needs it).
-  No mise: the run says to install it (`curl https://mise.run | sh` or `brew install mise`).
+  No mise on the machine: Verilizer downloads its own (one pinned release, checked against its SHA-256) into
+  `~/.verilizer/tools/mise` the first time, and keeps everything that mise installs there too. Your mise, when you have one, is used instead.
 
 **Why mise**: one binary on Linux and macOS that reads the pin files teams already have and installs any JDK vendor, Maven
 and Gradle side by side. Wrappers alone give no JDK and many repos lack one. SDKMAN is a shell function, awkward from a
@@ -42,5 +43,5 @@ modules and test dependencies. The worktree is then removed; the branch never ge
 
 ## Not supported
 Kotlin/Scala/Groovy code; Ant, sbt, Bazel; Gradle toolchains needing a second JDK inside the Docker build; repositories only
-reachable over a VPN the containers can't use; settings outside the default places. Tested on Linux only: the macOS paths
-(Homebrew mise, arm64 images, mise's `JAVA_HOME`) follow the tools' docs but were not run.
+reachable over a VPN the containers can't use; settings outside the default places. Recordings were tested on Linux only: the macOS paths
+(mise's macOS builds, arm64 images, mise's `JAVA_HOME`) follow the tools' docs but were not run.

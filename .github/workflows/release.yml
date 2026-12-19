@@ -1,0 +1,36 @@
+# A version tag (v0.2.0) builds the ready-to-run packages for macOS arm64/x64 and Linux x64/arm64, each with its own
+# Node, publishes them with SHA256SUMS as a GitHub release, then proves the public installer on clean machines.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+env:
+  DO_NOT_TRACK: "1"
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+  npm_config_update_notifier: "false"
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: npm test
+      - name: Packages
+        run: sh scripts/package.sh "$GITHUB_REF_NAME" dist-release
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist-release/verilizer-*.tar.gz dist-release/SHA256SUMS \
+            --title "Verilizer $GITHUB_REF_NAME" \
+            --notes "Install or update: curl -fsSL https://raw.githubusercontent.com/AlienClubrider/verilizer/main/install.sh | sh (or: verilizer update). Each package brings its own Node; Docker is the one thing needed."
+  install-check:
+    needs: package
+    uses: ./.github/workflows/install-check.yml
