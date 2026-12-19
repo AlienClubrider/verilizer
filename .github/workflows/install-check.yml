@@ -23,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Make a clean PATH and a throwaway HOME
         run: |
           sh .github/scripts/clean-path.sh "$RUNNER_TEMP/clean"
