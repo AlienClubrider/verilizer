@@ -116,3 +116,7 @@ npm run test:e2e --prefix server          # the runner against Docker and floci
 ```
 
 On a host that cannot load AppArmor profiles (an unprivileged LXC), add `VERILIZER_APPARMOR_SHIM=1`; nothing else needs it.
+
+## License
+
+Copyright (c) 2026 AlienClubrider. All rights reserved. You may read the source and run Verilizer as released, but not copy, change or redistribute it. See [LICENSE](LICENSE).

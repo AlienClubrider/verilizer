@@ -2,6 +2,7 @@
   "name": "verilizer",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Run a repo's services for one branch in containers on floci, and watch logs, rows and queue messages live",
   "type": "module",
   "engines": { "node": ">=22" },

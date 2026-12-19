@@ -28,7 +28,7 @@ echo "Building Verilizer $version..."
 
 app="$work/app/verilizer"
 mkdir -p "$app/server/dist" "$app/server/src/adapters" "$app/mcp/dist" "$app/web"
-cp "$root/install.sh" "$root/README.md" "$app/"
+cp "$root/install.sh" "$root/README.md" "$root/LICENSE" "$app/"
 cp -R "$root/bin" "$root/recorder" "$app/"
 cp -R "$root/web/dist" "$app/web/dist"
 for p in server mcp; do
